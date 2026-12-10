@@ -1,0 +1,69 @@
+# Reestructuración del dragón en módulos (rama `refactor/modular-dragon`)
+
+La app hacía lo mismo que antes, pero casi todo estaba en un solo archivo
+(`app.py`, 495 líneas). Ahora cada parte vive en su propio módulo, para
+que si falla algo se toque solo esa parte.
+
+## Mapa de los módulos
+
+| Parte | Archivo | Qué contiene |
+|---|---|---|
+| Textos | `data/translations.py` | Textos en francés, español e inglés |
+| Preguntas | `data/questions.py` | Las 10 misiones del Gremio y el código secreto |
+| Guardado | `data/storage.py` | Leer y guardar los CSV (`dragones_db.csv`, `grimorio_db.csv`) |
+| Juego | `core/game.py` | XP, evolución del dragón y `ganar_xp()` |
+| Voz | `core/audio.py` | Texto a voz (gTTS) |
+| Imágenes | `ui/images.py` | Carga de los PNG del huevo y el bebé |
+| Apariencia | `ui/styles.py` | CSS: colores, botones, barra de XP y animación |
+| Orquestador | `app.py` | Solo las pantallas (login, incubadora, guarida, gremio, grimorio) |
+
+## Qué no se ha tocado
+
+- `main` sigue intacta. Todo está en la rama `refactor/modular-dragon`.
+- El comportamiento visible es el mismo: mismo login, mismas preguntas,
+  mismos XP (20 por misión, 100 el código secreto, 10 el grimorio),
+  mismas etapas de evolución y mismo guardado en CSV.
+- `requirements.txt` no cambia.
+- Los archivos de Firebase (`data/database.py` y `core/state_manager.py`)
+  siguen en el repositorio, pero **app.py nunca los usa**: guardan los
+  datos en la nube con otro modelo de usuario distinto al de los CSV.
+  No se han mezclado con esta versión. Si algún día se quiere guardar
+  en la nube, ese cambio se haría solo en `data/storage.py`.
+- El `ui/styles.py` anterior pertenecía a esa versión de Firebase y
+  tampoco lo usaba `app.py`; se ha sustituido por el estilo real de la
+  app. El contenido antiguo sigue visible en la rama `main`.
+- El `ui/components.py` anterior tampoco se usa y no se ha tocado.
+
+## Imágenes y movimiento
+
+- Se conservan los PNG reales del huevo y el bebé (fuego, agua y planta).
+- El CSS los hace flotar suavemente (suben y bajan con un leve balanceo)
+  y hay una clase `dragon-evolve` que añade un brillo corto al evolucionar.
+  No se usan GIF: el movimiento lo hace el CSS y pesa mucho menos.
+- **Pendiente:** las etapas de 300 XP en adelante (joven, adulto y
+  legendario) todavía se muestran con emoticonos (🦖, 🐲, 🐉) porque no
+  hay imágenes reales para ellas. Cuando Sergio añada esos PNG, solo hay
+  que cambiar `get_dragon_visual()` en `core/game.py`.
+
+## Revisión del carácter "2€"
+
+Se revisó la opción de la misión de números: en `main` ya está bien
+escrita como "2€" (sin caracteres extraños), así que no hizo falta
+corregir nada.
+
+## Cómo probarlo antes de fusionar
+
+```bash
+git checkout refactor/modular-dragon
+streamlit run app.py
+```
+
+Comprobar: entrar con un nombre, crear el dragón, responder una misión
+(la correcta suma 20 XP), escribir en el grimorio (+10 XP) y salir y
+volver a entrar: el progreso debe seguir ahí, como antes.
+
+Verificado en local antes de subir: todos los archivos `.py` compilan
+(`python -m py_compile`) y una prueba automática comprobó que `app.py`
+se ejecuta, que las 10 misiones son válidas, que el CSV guarda y carga
+bien y que la evolución huevo → bebé → joven → adulto → legendario es
+la misma que en `main`.
