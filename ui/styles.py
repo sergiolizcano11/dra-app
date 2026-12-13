@@ -82,6 +82,18 @@ MAIN_CSS = """
     }
     div[data-testid="stExpander"] summary:hover { color: var(--primary) !important; }
 
+    /* Títulos sobre el fondo morado: claros y con sombra. Dentro de
+       tarjetas claras siguen oscuros por las reglas de .solid-panel. */
+    .stMarkdown h1, .stMarkdown h2, .stMarkdown h3 {
+        color: #fff7df; text-shadow: 0 2px 8px rgba(10,6,24,.65);
+    }
+    .solid-panel h1, .solid-panel h2, .solid-panel h3,
+    .stForm h1, .stForm h2, .stForm h3,
+    div[data-testid="stExpander"] h1, div[data-testid="stExpander"] h2,
+    div[data-testid="stExpander"] h3 {
+        color: var(--text); text-shadow: none;
+    }
+
     .hero-header {
         background: linear-gradient(135deg, rgba(127,29,29,.96), rgba(124,63,125,.94) 58%, rgba(217,119,87,.96));
         padding: 30px 20px 26px;

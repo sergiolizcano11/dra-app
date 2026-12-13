@@ -421,27 +421,24 @@ elif st.session_state["page"] == "home":
     )
     # Un solo bloque HTML: si se abre y se cierra el panel en llamadas
     # separadas, Streamlit deja un recuadro vacío y el contenido fuera.
+    # Sin sangría dentro del HTML: Markdown la interpretaría como
+    # bloque de código y se vería el HTML en crudo.
     st.markdown(
-        f"""
-    <div class='solid-panel'>
-        <h2 style='text-align:center;'>{mi_dragon['NombreDragon']}</h2>
-        <p style='text-align:center;'><strong>Élément:</strong> {mi_dragon['Elemento']}</p>
-        {ceremony_html}
-        <div class='speech-bubble'>💬 {greeting}</div>
-        {visual_html}
-        <h3 style='text-align:center;'>Stade: {nombre_fase}</h3>
-        <div class="xp-container">
-            <div class="xp-fill" style="width: {pct}%;"></div>
-            <div class="xp-text">{xp_actual} / {max_xp} XP</div>
-        </div>
-        <p class='next-stage'>{next_stage}</p>
-        {badges_html}
-        <h3 style='text-align:center;'>💪 Zones renforcées</h3>
-        {areas_html}
-        {goal_html}
-        {journey_html}
-    </div>
-    """,
+        "<div class='solid-panel'>"
+        f"<h2 style='text-align:center;'>{mi_dragon['NombreDragon']}</h2>"
+        f"<p style='text-align:center;'><strong>Élément:</strong> {mi_dragon['Elemento']}</p>"
+        + ceremony_html
+        + f"<div class='speech-bubble'>💬 {greeting}</div>"
+        + visual_html
+        + f"<h3 style='text-align:center;'>Stade: {nombre_fase}</h3>"
+        + "<div class='xp-container'>"
+        + f"<div class='xp-fill' style='width: {pct}%;'></div>"
+        + f"<div class='xp-text'>{xp_actual} / {max_xp} XP</div></div>"
+        + f"<p class='next-stage'>{next_stage}</p>"
+        + badges_html
+        + "<h3 style='text-align:center;'>💪 Zones renforcées</h3>"
+        + areas_html + goal_html + journey_html
+        + "</div>",
         unsafe_allow_html=True,
     )
     st.download_button(
