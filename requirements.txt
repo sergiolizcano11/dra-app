@@ -7,3 +7,4 @@ fpdf
 gTTS
 streamlit-audiorec
 openpyxl
+firebase-admin

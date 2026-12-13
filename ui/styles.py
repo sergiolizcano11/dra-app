@@ -12,9 +12,12 @@ estrellas y siluetas de montañas hechas con CSS) y las tarjetas son
 claras, con borde dorado y texto oscuro fuerte también sin pulsar,
 al pasar por encima y al seleccionar.
 
-Animación: la imagen real del dragón flota suavemente y, cuando la
-etapa cambia, app.py añade la clase "dragon-evolve" para un brillo
-dorado corto. No se usan GIF: el movimiento lo hace el CSS.
+Animación: la imagen real respira, se balancea como si moviera la
+cabeza, desprende partículas de su elemento y cada pocos segundos
+lanza un soplo de fuego, agua u hojas. Cuando la etapa cambia,
+app.py añade la clase "dragon-evolve" para un brillo dorado corto.
+No se usan GIF: el movimiento lo hace el CSS y se desactiva si el
+aparato pide reducir el movimiento.
 """
 
 import streamlit as st
@@ -177,33 +180,131 @@ MAIN_CSS = """
         color: var(--text) !important;
     }
 
-    /* Dragón en su hábitat, con tamaño adaptable al móvil. */
+    /* Escena viva del dragón: respiración, cabeza, partículas y soplo. */
+    .dragon-scene {
+        position: relative; width: min(350px, 90vw); aspect-ratio: 1 / 1;
+        margin: 18px auto 8px; overflow: visible;
+    }
     .dragon-stage {
-        width: min(300px, 82vw); aspect-ratio: 1 / 1;
-        margin: 18px auto 8px;
+        position: absolute; inset: 0; margin: auto;
+        width: 92%; aspect-ratio: 1 / 1;
         background-color: #fffdf7;
         background-size: contain; background-repeat: no-repeat; background-position: center;
         border: 3px solid var(--accent); border-radius: 28px;
         box-shadow: 0 18px 38px rgba(23,19,33,.28), inset 0 0 0 6px rgba(255,244,214,.8);
-        animation: float 4s infinite ease-in-out;
+        transform-origin: 38% 36%;
+        animation: dragon-life 5.2s infinite ease-in-out;
+        will-change: transform, filter;
     }
+    .scene-egg .dragon-stage { animation: egg-rock 3.6s infinite ease-in-out; }
     .glow-feu { box-shadow: 0 18px 42px rgba(255,69,0,.42), inset 0 0 0 6px rgba(255,225,190,.9); }
     .glow-eau { box-shadow: 0 18px 42px rgba(0,150,255,.40), inset 0 0 0 6px rgba(205,240,255,.9); }
     .glow-plante { box-shadow: 0 18px 42px rgba(50,180,80,.40), inset 0 0 0 6px rgba(220,255,215,.9); }
 
-    @keyframes float {
-        0%, 100% { transform: translateY(0) rotate(-.6deg); }
-        50% { transform: translateY(-12px) rotate(.6deg); }
+    /* Respira, mira a un lado y agacha la cabeza justo antes de soplar. */
+    @keyframes dragon-life {
+        0%, 100% { transform: translateY(0) rotate(-.7deg) scale(1); }
+        18% { transform: translateY(-7px) rotate(.8deg) scale(1.018); }
+        36% { transform: translateY(-2px) rotate(-1.4deg) scale(1.006); }
+        54% { transform: translateY(-10px) rotate(1.1deg) scale(1.022); }
+        68% { transform: translateY(-4px) rotate(-.4deg) scale(1.01); }
+        76% { transform: translate(-7px, 5px) rotate(-3deg) scale(1.025); }
+        84% { transform: translate(-3px, 1px) rotate(-1.2deg) scale(1.015); }
     }
-    /* Brillo dorado y partículas visuales al cambiar de etapa. */
-    .dragon-evolve { animation: evolve-glow 1.6s ease-out, float 4s 1.6s infinite ease-in-out; }
+    @keyframes egg-rock {
+        0%, 100% { transform: rotate(-2deg) translateY(0); }
+        25% { transform: rotate(2.4deg) translateY(-4px); }
+        55% { transform: rotate(-1.4deg) translateY(-1px); }
+        78% { transform: rotate(3deg) translateY(-6px) scale(1.012); }
+    }
+
+    /* Soplo elemental sincronizado con el gesto de la cabeza. */
+    .dragon-breath {
+        position: absolute; left: -4%; top: 35%; width: 42%; height: 22%;
+        opacity: 0; pointer-events: none; z-index: 3;
+        transform-origin: 100% 50%;
+        clip-path: polygon(100% 42%, 62% 18%, 18% 0, 0 28%, 12% 55%, 0 82%, 34% 100%, 72% 78%, 100% 62%);
+        filter: blur(1px) drop-shadow(0 0 12px rgba(255,190,70,.55));
+        animation: dragon-breath 5.2s infinite ease-out;
+    }
+    .scene-egg .dragon-breath { display: none; }
+    .breath-feu { background: radial-gradient(circle at 88% 50%, #fff7ae 0 8%, #ffb02e 28%, #ff5a1f 58%, rgba(190,30,10,0) 78%); }
+    .breath-eau {
+        background: radial-gradient(circle at 88% 50%, #ffffff 0 7%, #aee9ff 30%, #2aa7e8 60%, rgba(20,100,220,0) 80%);
+        filter: blur(.5px) drop-shadow(0 0 12px rgba(80,190,255,.65));
+    }
+    .breath-plante {
+        background: radial-gradient(circle at 88% 50%, #f4ffd2 0 8%, #a8e063 32%, #2f9e44 62%, rgba(20,120,50,0) 80%);
+        filter: blur(.5px) drop-shadow(0 0 12px rgba(110,220,110,.6));
+    }
+    @keyframes dragon-breath {
+        0%, 72% { opacity: 0; transform: scaleX(.25) scaleY(.55); }
+        78% { opacity: .96; transform: scaleX(1.08) scaleY(1.08); }
+        86% { opacity: .72; transform: scaleX(1.22) scaleY(1.22) translateX(-4%); }
+        94%, 100% { opacity: 0; transform: scaleX(1.35) scaleY(1.35) translateX(-8%); }
+    }
+    .dragon-scene:hover .dragon-breath { animation-duration: 2.6s; }
+    .dragon-scene:hover .dragon-stage { filter: brightness(1.06); }
+
+    /* Partículas propias de cada familia. */
+    .particle { position: absolute; z-index: 4; pointer-events: none; opacity: 0; }
+    .scene-feu .particle {
+        width: 9px; height: 9px; border-radius: 50% 50% 50% 0;
+        background: radial-gradient(circle, #fff3a6, #ff8a1e 55%, #d63c14);
+        box-shadow: 0 0 12px rgba(255,120,30,.85);
+        animation: ember-rise 3.4s infinite ease-in;
+    }
+    .scene-eau .particle {
+        width: 13px; height: 13px; border-radius: 50%;
+        border: 2px solid rgba(160,225,255,.95);
+        background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.95), rgba(120,205,255,.18) 55%);
+        box-shadow: inset 0 0 8px rgba(90,190,255,.45);
+        animation: bubble-rise 4.2s infinite ease-in-out;
+    }
+    .scene-plante .particle {
+        width: 16px; height: 10px; border-radius: 100% 0 100% 0;
+        background: linear-gradient(135deg, #b7e26b, #2f9e44);
+        box-shadow: 0 3px 8px rgba(30,120,50,.35);
+        animation: leaf-swirl 4.8s infinite ease-in-out;
+    }
+    .p1 { left: 12%; bottom: 12%; animation-delay: 0s !important; }
+    .p2 { left: 24%; bottom: 7%; animation-delay: .7s !important; transform: scale(.75); }
+    .p3 { left: 38%; bottom: 10%; animation-delay: 1.3s !important; }
+    .p4 { left: 55%; bottom: 6%; animation-delay: .35s !important; transform: scale(1.15); }
+    .p5 { left: 68%; bottom: 12%; animation-delay: 1.8s !important; }
+    .p6 { left: 82%; bottom: 8%; animation-delay: 1s !important; transform: scale(.8); }
+    .p7 { left: 18%; bottom: 28%; animation-delay: 2.2s !important; }
+    .p8 { left: 76%; bottom: 30%; animation-delay: 2.6s !important; }
+    .p9 { left: 46%; bottom: 4%; animation-delay: 2.9s !important; transform: scale(.7); }
+    .p10 { left: 90%; bottom: 22%; animation-delay: .15s !important; }
+    @keyframes ember-rise {
+        0% { opacity: 0; transform: translateY(0) rotate(45deg) scale(.7); }
+        18% { opacity: 1; }
+        100% { opacity: 0; transform: translate(-18px, -190px) rotate(190deg) scale(1.15); }
+    }
+    @keyframes bubble-rise {
+        0% { opacity: 0; transform: translateY(0) scale(.65); }
+        20% { opacity: .95; }
+        55% { transform: translate(12px, -105px) scale(1); }
+        100% { opacity: 0; transform: translate(-10px, -205px) scale(1.18); }
+    }
+    @keyframes leaf-swirl {
+        0% { opacity: 0; transform: translateY(-150px) rotate(0deg); }
+        18% { opacity: 1; }
+        55% { transform: translate(24px, -62px) rotate(190deg); }
+        100% { opacity: 0; transform: translate(-16px, 24px) rotate(360deg); }
+    }
+
+    /* Brillo dorado al cambiar de etapa. */
+    .dragon-evolve { animation: evolve-glow 1.6s ease-out, dragon-life 5.2s 1.6s infinite ease-in-out; }
     @keyframes evolve-glow {
         0% { filter: brightness(1); transform: scale(.96); }
-        45% { filter: brightness(1.45) drop-shadow(0 0 34px rgba(255,210,80,.95)); transform: scale(1.05) rotate(1deg); }
+        45% { filter: brightness(1.45) drop-shadow(0 0 34px rgba(255,210,80,.95)); transform: scale(1.06) rotate(1deg); }
         100% { filter: brightness(1); transform: scale(1); }
     }
     @media (prefers-reduced-motion: reduce) {
-        .dragon-stage, .dragon-evolve { animation: none; }
+        .dragon-stage, .dragon-evolve, .dragon-breath, .particle { animation: none !important; }
+        .dragon-breath { display: none; }
     }
 
     .next-stage {

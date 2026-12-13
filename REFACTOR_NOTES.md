@@ -90,3 +90,28 @@ la misma que en `main`.
 - No cambian las misiones, los XP, las etapas, el guardado CSV ni
   `main`: todo sigue en la rama `refactor/modular-dragon` para que
   Sergio lo pruebe en Streamlit antes de decidir si se fusiona.
+
+## Dragón vivo, seguimiento y panel del profesor (13 de diciembre de 2026)
+
+- El dragón ya no solo flota: respira, se balancea como si moviera la
+  cabeza, desprende partículas de su elemento (brasas, burbujas u
+  hojas) y cada pocos segundos agacha la cabeza y lanza un soplo de
+  fuego, agua u hojas. El huevo se mece y desprende partículas, sin
+  soplo. Todo con CSS, sin GIF, y se desactiva si el aparato pide
+  reducir el movimiento.
+- Entrada por alias (número de lista), código de clase y código
+  personal de recuperación generado al crear el dragón. Solo se guarda
+  la huella del código, sin nombres reales ni correos de menores.
+- Cada respuesta queda registrada con fecha, misión, respuesta,
+  acierto, intento y XP. Una misión solo da XP la primera vez que se
+  supera; fallar permite reintentar tras la explicación. El grimorio
+  da XP una vez al día.
+- Panel del profesor en la barra lateral, protegido por la contraseña
+  `prof_password` de los Secrets de Streamlit (sin contraseña por
+  defecto): métricas, tabla de alumnos, análisis por misión con el
+  error más frecuente, detalle por alumno y descargas en Excel y CSV.
+- Guardado local en CSV y copia opcional a Firebase Firestore si se
+  configura `firebase_service_account` en Secrets. Ver
+  `docs/GUARDADO_Y_PROFESOR.md` y `firebase/firestore.rules`.
+- `main` sigue intacta; todo va en `refactor/modular-dragon` para que
+  Sergio lo pruebe antes de fusionar.

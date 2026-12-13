@@ -14,38 +14,58 @@ en agua, y hojas, ramas y flores en planta.
 
 import streamlit as st
 
-from data.storage import FILE_DRAGONS, save_data
+from data.storage import FILE_DRAGONS, normalize_alias, normalize_class, save_data, touch_student
 
 # XP necesario para pasar a la siguiente etapa.
 STAGE_LIMITS = [100, 300, 600, 1000]
 
-# Una imagen real para cada combinación de etapa y familia.
-_STAGE_VISUALS = {
+# Una imagen real para cada combinación de etapa y familia. La escena
+# añade respiración, balanceo de cabeza, partículas y un soplo elemental
+# periódico: brasas en fuego, burbujas en agua y hojas en planta. En la
+# etapa de huevo no hay soplo; solo se mece y desprende partículas.
+_STAGE_NAMES = {
     "egg": {
-        "feu": ("<div class='dragon-stage egg-feu glow-feu'></div>", "L'Œuf de Lave"),
-        "eau": ("<div class='dragon-stage egg-eau glow-eau'></div>", "L'Œuf des Courants"),
-        "plante": ("<div class='dragon-stage egg-plante glow-plante'></div>", "L'Œuf des Racines"),
+        "feu": "L'Œuf de Lave",
+        "eau": "L'Œuf des Courants",
+        "plante": "L'Œuf des Racines",
     },
     "baby": {
-        "feu": ("<div class='dragon-stage baby-feu glow-feu'></div>", "Bébé de Feu"),
-        "eau": ("<div class='dragon-stage baby-eau glow-eau'></div>", "Bébé d'Eau"),
-        "plante": ("<div class='dragon-stage baby-plante glow-plante'></div>", "Bébé de Plante"),
+        "feu": "Bébé de Feu",
+        "eau": "Bébé d'Eau",
+        "plante": "Bébé de Plante",
     },
     "young": {
-        "feu": ("<div class='dragon-stage young-feu glow-feu'></div>", "Jeune Dragon de Feu"),
-        "eau": ("<div class='dragon-stage young-eau glow-eau'></div>", "Jeune Dragon d'Eau"),
-        "plante": ("<div class='dragon-stage young-plante glow-plante'></div>", "Jeune Dragon de Plante"),
+        "feu": "Jeune Dragon de Feu",
+        "eau": "Jeune Dragon d'Eau",
+        "plante": "Jeune Dragon de Plante",
     },
     "adult": {
-        "feu": ("<div class='dragon-stage adult-feu glow-feu'></div>", "Dragon Adulte de Feu"),
-        "eau": ("<div class='dragon-stage adult-eau glow-eau'></div>", "Dragon Adulte d'Eau"),
-        "plante": ("<div class='dragon-stage adult-plante glow-plante'></div>", "Dragon Adulte de Plante"),
+        "feu": "Dragon Adulte de Feu",
+        "eau": "Dragon Adulte d'Eau",
+        "plante": "Dragon Adulte de Plante",
     },
     "legendary": {
-        "feu": ("<div class='dragon-stage legendary-feu glow-feu'></div>", "Dragon Légendaire de Feu"),
-        "eau": ("<div class='dragon-stage legendary-eau glow-eau'></div>", "Dragon Légendaire d'Eau"),
-        "plante": ("<div class='dragon-stage legendary-plante glow-plante'></div>", "Dragon Légendaire de Plante"),
+        "feu": "Dragon Légendaire de Feu",
+        "eau": "Dragon Légendaire d'Eau",
+        "plante": "Dragon Légendaire de Plante",
     },
+}
+_PARTICLES = "".join(f"<span class='particle p{i}'></span>" for i in range(1, 11))
+
+
+def _stage_visual(stage, key):
+    html = (
+        f"<div class='dragon-scene scene-{key} scene-{stage}' role='img' "
+        f"aria-label='{_STAGE_NAMES[stage][key]}'>"
+        f"<div class='dragon-stage {stage}-{key} glow-{key}'></div>"
+        f"<span class='dragon-breath breath-{key}'></span>{_PARTICLES}</div>"
+    )
+    return html, _STAGE_NAMES[stage][key]
+
+
+_STAGE_VISUALS = {
+    stage: {key: _stage_visual(stage, key) for key in ("feu", "eau", "plante")}
+    for stage in ("egg", "baby", "young", "adult", "legendary")
 }
 
 
@@ -88,16 +108,20 @@ def get_max_xp(xp):
     return 99999
 
 
-def add_xp(df_dragones, current_user, cantidad):
+def add_xp(df_dragones, current_user, cantidad, clase="SIN-CLASE"):
     """Suma XP al dragón de un alumno en la tabla (sin guardar ni avisar)."""
-    idx = df_dragones.index[df_dragones["Propietario"] == current_user].tolist()[0]
-    df_dragones.at[idx, "XP"] += cantidad
-    return df_dragones
+    mask = (
+        (df_dragones["Propietario"].astype(str).str.upper() == normalize_alias(current_user))
+        & (df_dragones["Clase"].astype(str).str.upper() == normalize_class(clase))
+    )
+    idx = df_dragones.index[mask].tolist()[0]
+    df_dragones.at[idx, "XP"] = int(df_dragones.at[idx, "XP"]) + int(cantidad)
+    return touch_student(df_dragones, current_user, clase)
 
 
-def ganar_xp(df_dragones, current_user, cantidad):
-    """Suma XP, guarda el CSV y muestra el aviso en pantalla."""
-    add_xp(df_dragones, current_user, cantidad)
+def ganar_xp(df_dragones, current_user, cantidad, clase="SIN-CLASE"):
+    """Suma XP, guarda el progreso y muestra el aviso en pantalla."""
+    add_xp(df_dragones, current_user, cantidad, clase)
     save_data(df_dragones, FILE_DRAGONS)
     st.toast(f"Merveilleux! +{cantidad} XP", icon="✨")
     return df_dragones
