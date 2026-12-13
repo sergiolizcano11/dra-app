@@ -178,6 +178,32 @@ if st.session_state["page"] == "login":
                     )
                     nav("home")
 
+    # Acceso del profesor también en la pantalla principal, para no
+    # depender de que la barra lateral se despliegue en cada aparato.
+    with st.expander("🧑‍🏫 Espace professeur"):
+        try:
+            _prof_password = st.secrets.get("prof_password")
+        except Exception:
+            _prof_password = None
+        if not _prof_password:
+            st.info(
+                "Panel desactivado: añade prof_password en los Secrets de "
+                "Streamlit para activarlo."
+            )
+        elif st.session_state.get("teacher_authenticated"):
+            if st.button("Ouvrir le panneau", key="open_panel_main"):
+                nav("teacher")
+        else:
+            _entered = st.text_input(
+                "Mot de passe", type="password", key="prof_pass_main"
+            )
+            if st.button("Entrer (professeur)", key="enter_prof_main"):
+                if _entered == _prof_password:
+                    st.session_state["teacher_authenticated"] = True
+                    nav("teacher")
+                else:
+                    st.error("Mot de passe incorrect.")
+
 # --- LA INCUBADORA ---
 elif st.session_state["page"] == "incubator":
     st.markdown(f"<div class='hero-header'><h1>{t['egg_title']}</h1></div>", unsafe_allow_html=True)
