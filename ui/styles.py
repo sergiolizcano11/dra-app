@@ -347,9 +347,14 @@ MAIN_CSS = """
     header[data-testid="stHeader"] { background: transparent !important; }
     [data-testid="stToolbar"] { visibility: hidden; }
     [data-testid="stSidebarCollapsedControl"],
-    [data-testid="collapsedControl"] {
-        visibility: visible !important; color: #fff !important;
-        background: rgba(23,19,33,.55); border-radius: 10px;
+    [data-testid="collapsedControl"],
+    [data-testid="stExpandSidebarButton"],
+    button[kind="header"],
+    header[data-testid="stHeader"] button {
+        visibility: visible !important; opacity: 1 !important;
+        color: #fff !important; background: rgba(23,19,33,.65) !important;
+        border: 2px solid rgba(212,175,55,.8) !important; border-radius: 10px;
+        z-index: 1000001 !important;
     }
 </style>
 """
