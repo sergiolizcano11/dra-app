@@ -158,3 +158,33 @@ Ordenadas por impacto para clase y tribunal:
    completos en francés/español/inglés sin frases sueltas en código y
    voz de preguntas dentro de cada misión, no escondida en la barra
    lateral.
+
+## Mejoras aplicadas: dragón Tamagotchi (13 de diciembre de 2026)
+
+Sergio aprobó todas las mejoras propuestas y pidió pensar el dragón
+como un Tamagotchi que crece al alimentarlo con experiencia y
+fortalece áreas con las actividades, con contenido propio por cursos
+y unidades independiente de la app de JJOO.
+
+- **Contenido por cursos y unidades**: 6 cursos (1º-4º ESO y
+  1º-2º Bachillerato) x 2 unidades x 5 preguntas = 60 preguntas de
+  francés con área (vocabulaire, grammaire, compréhension, culture),
+  explicación y XP. Fuera el contenido mezclado de JJOO/ODS/mates.
+  El profesor configura curso, unidad activa y objetivo semanal por
+  código de clase; sin configurar, 1º ESO unidad 1.
+- **Tamagotchi y XP alcanzable**: umbrales 60/180/420/800, sesiones
+  de unidad, repaso de fallos con 10 XP, barras de áreas fortalecidas
+  en la guarida, racha de días, medallas por unidad y objetivo
+  semanal de clase. Sin ranking público.
+- **Boutique**: escamas separadas del XP (se ganan al acertar),
+  8 accesorios equipables que se ven sobre el dragón y 5 colores.
+- **Mural diario**: cómo se siente hoy + qué ha aprendido, visible
+  para el profesor por clase; conserva las entradas del grimorio.
+- **Panel completo**: ranking solo para el profesor, configuración
+  por clase, restablecer código personal, archivar clase con copia
+  previa y modo demostración para el tribunal con datos de ejemplo.
+- **Robustez**: Firestore escribe solo documentos cambiados, código
+  secreto en Secrets (`secret_code`, desactivado si no está),
+  módulos muertos retirados, tests en `tests/` y requirements con
+  rangos. Compatibilidad con alumnos antiguos sin campos nuevos.
+- `main` sigue intacta; todo en `refactor/modular-dragon`.

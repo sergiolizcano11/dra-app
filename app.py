@@ -16,6 +16,7 @@ archivo.
 """
 
 import io
+import json
 from datetime import datetime
 
 import pandas as pd
@@ -24,11 +25,21 @@ from st_audiorec import st_audiorec
 
 from core.audio import speak_current, tts_audio_bytes
 from core.game import ganar_xp, get_dragon_visual, get_max_xp
-from data.questions import MISSIONS, SECRET_CODE, SECRET_CODE_XP
+from core.logic import (
+    AREAS, BOUTIQUE, COLORS, JOURNAL_XP, REVIEW_XP, area_strengths,
+    buy_color, buy_item, equip, equipped_items, failed_question_ids,
+    owned_items, unit_medals, update_streak, weekly_xp,
+)
+from data.questions import (
+    DEFAULT_COURSE, DEFAULT_UNIT, SECRET_CODE_XP, all_questions,
+    get_unit, unit_questions, units_for_course,
+)
 from data.storage import (
     FILE_ANSWERS,
+    FILE_CLASSES,
     FILE_DRAGONS,
     FILE_JOURNAL,
+    class_config,
     completed_missions,
     find_student,
     generate_personal_code,
@@ -41,6 +52,7 @@ from data.storage import (
     register_answer,
     save_data,
     touch_student,
+    update_student_fields,
 )
 from data.translations import DEFAULT_LANG, LANGUAGES, get_texts
 from ui.images import load_dragon_images
@@ -69,6 +81,7 @@ init_db()
 df_dragones = load_data(FILE_DRAGONS)
 df_journal = load_data(FILE_JOURNAL)
 df_answers = load_data(FILE_ANSWERS)
+df_classes = load_data(FILE_CLASSES)
 
 # --- BARRA LATERAL: IDIOMA Y HERRAMIENTAS DE VOZ ---
 with st.sidebar:
@@ -137,6 +150,35 @@ def nav(page_name):
     st.rerun()
 
 
+def my_config():
+    return class_config(df_classes, st.session_state["current_class"],
+                        DEFAULT_COURSE, DEFAULT_UNIT)
+
+
+def my_answers():
+    if df_answers.empty:
+        return []
+    mask = (
+        (df_answers["Alias"].astype(str) == st.session_state["current_user"])
+        & (df_answers["Clase"].astype(str) == st.session_state["current_class"])
+    )
+    return df_answers[mask].to_dict("records")
+
+
+def enter_home(alias, clase_norm):
+    """Entra en la guarida actualizando la racha de días."""
+    student = find_student(df_dragones, alias, clase_norm)
+    if student is not None:
+        streak, today = update_streak(student.get("UltimoDia", ""),
+                                      student.get("Racha", 0))
+        update_student_fields(df_dragones, alias, clase_norm,
+                              Racha=streak, UltimoDia=today)
+    st.session_state["answered_missions"] = completed_missions(
+        df_answers, alias, clase_norm
+    )
+    nav("home")
+
+
 # ==========================================
 #              PÁGINAS DE LA APP
 # ==========================================
@@ -160,23 +202,18 @@ if st.session_state["page"] == "login":
                 existing = find_student(df_dragones, alias, clase_norm)
                 st.session_state["current_user"] = alias
                 st.session_state["current_class"] = clase_norm
-                if existing is None:
+                if class_config(df_classes, clase_norm)["Archivada"]:
+                    st.error("Cette classe est archivée. Demande à ton professeur.")
+                elif existing is None:
                     nav("incubator")
                 elif str(existing.get("CodigoHash", "")):
                     if hash_personal_code(alias, clase_norm, codigo_personal) == str(existing["CodigoHash"]):
-                        st.session_state["answered_missions"] = completed_missions(
-                            df_answers, alias, clase_norm
-                        )
-                        nav("home")
+                        enter_home(alias, clase_norm)
                     else:
                         st.error("Code personnel incorrect. Demande de l'aide à ton professeur.")
                 else:
-                    # Alumno antiguo sin código: entra y se le crea uno al
-                    # guardar su próximo progreso.
-                    st.session_state["answered_missions"] = completed_missions(
-                        df_answers, alias, clase_norm
-                    )
-                    nav("home")
+                    # Alumno antiguo sin código: entra igual que antes.
+                    enter_home(alias, clase_norm)
 
     # Acceso del profesor también en la pantalla principal, para no
     # depender de que la barra lateral se despliegue en cada aparato.
@@ -217,15 +254,19 @@ elif st.session_state["page"] == "incubator":
                 alias = st.session_state["current_user"]
                 clase_norm = st.session_state["current_class"]
                 personal_code = generate_personal_code()
+                streak, today = update_streak("", 0)
                 nuevo_dragon = pd.DataFrame(
                     [[
                         alias, nombre_dragon, elemento, 0, clase_norm,
                         hash_personal_code(alias, clase_norm, personal_code),
                         now_iso(), now_iso(),
+                        0, "[]", "{}", "naturel", streak, today,
                     ]],
                     columns=[
                         "Propietario", "NombreDragon", "Elemento", "XP",
                         "Clase", "CodigoHash", "FechaAlta", "UltimaActividad",
+                        "Escamas", "Accesorios", "Equipado", "Color",
+                        "Racha", "UltimoDia",
                     ],
                 )
                 df_dragones = pd.concat([df_dragones, nuevo_dragon], ignore_index=True)
@@ -252,8 +293,11 @@ elif st.session_state["page"] == "home":
             + st.session_state.pop("new_personal_code")
             + "**. Note-le : il te servira pour récupérer ton dragon."
         )
-    xp_actual = mi_dragon["XP"]
-    visual_html, nombre_fase = get_dragon_visual(xp_actual, mi_dragon["Elemento"])
+    xp_actual = int(mi_dragon["XP"])
+    visual_html, nombre_fase = get_dragon_visual(
+        xp_actual, mi_dragon["Elemento"],
+        mi_dragon.get("Equipado", "{}"), mi_dragon.get("Color", "naturel"),
+    )
     max_xp = get_max_xp(xp_actual)
 
     # Si la etapa ha cambiado desde la última visita a la guarida, se
@@ -270,7 +314,39 @@ elif st.session_state["page"] == "home":
     pct = min((xp_actual / max_xp) * 100, 100)
     next_stage = (
         f"Prochaine évolution : encore {max_xp - xp_actual} XP"
-        if xp_actual < 1000 else "Stade légendaire atteint ✨"
+        if max_xp != 99999 else "Stade légendaire atteint ✨"
+    )
+    # Tamagotchi: áreas fortalecidas, racha, medallas y objetivo semanal.
+    answers = my_answers()
+    strengths = area_strengths(answers)
+    areas_html = "".join(
+        f"<div class='area-row'><div class='area-label'><span>{label}</span>"
+        f"<span>{strengths[area]['correct']} réussites · {strengths[area]['pct']}%</span></div>"
+        f"<div class='area-bar'><div class='area-fill' style='width:{strengths[area]['pct']}%'></div></div></div>"
+        for area, label in AREAS.items()
+    )
+    cfg = my_config()
+    medals = unit_medals(answers, units_for_course(cfg["Curso"]))
+    class_answers = df_answers[
+        df_answers["Clase"].astype(str) == st.session_state["current_class"]
+    ].to_dict("records") if not df_answers.empty else []
+    goal = int(cfg["ObjetivoSemanal"] or 0)
+    goal_html = ""
+    if goal:
+        done = weekly_xp(class_answers)
+        goal_pct = min(100, round(100 * done / goal))
+        goal_html = (
+            f"<div class='area-row'><div class='area-label'>"
+            f"<span>🎯 Objectif de la classe cette semaine</span>"
+            f"<span>{done}/{goal} XP</span></div>"
+            f"<div class='area-bar'><div class='area-fill' style='width:{goal_pct}%'></div></div></div>"
+        )
+    badges_html = (
+        "<div class='tamagotchi-badges'>"
+        f"<span>🔥 Série : {int(mi_dragon.get('Racha') or 0)} jour(s)</span>"
+        f"<span>🐚 {int(mi_dragon.get('Escamas') or 0)} écailles</span>"
+        f"<span>🏅 {len(medals)} médaille(s) d'unité</span>"
+        "</div>"
     )
     # Un solo bloque HTML: si se abre y se cierra el panel en llamadas
     # separadas, Streamlit deja un recuadro vacío y el contenido fuera.
@@ -286,98 +362,206 @@ elif st.session_state["page"] == "home":
             <div class="xp-text">{xp_actual} / {max_xp} XP</div>
         </div>
         <p class='next-stage'>{next_stage}</p>
+        {badges_html}
+        <h3 style='text-align:center;'>💪 Zones renforcées</h3>
+        {areas_html}
+        {goal_html}
     </div>
     """,
         unsafe_allow_html=True,
     )
 
-# --- EL GREMIO (CON FEEDBACK EDUCATIVO, EXPLICACIÓN Y 20 XP) ---
+# --- EL GREMIO: UNIDAD ACTIVA DE LA CLASE + REPASO DE FALLOS ---
 elif st.session_state["page"] == "missions":
     st.markdown("<div class='hero-header'><h1>La Guilde</h1></div>", unsafe_allow_html=True)
+    cfg = my_config()
+    unit = get_unit(cfg["Curso"], cfg["Unidad"])
+    st.markdown(f"### ⚔️ {unit['title']}")
+    st.caption("Nourris ton dragon : chaque bonne réponse le fait grandir "
+               "et renforce une zone.")
 
-    if st.button(t["listen_inst"]):
-        speak_current("Choisissez une mission d'entraînement, lisez attentivement et répondez. En cas d'erreur, une explication vous guidera.")
-
-    with st.expander(f"🗝️ {t['secret_title']}", expanded=False):
-        codigo = st.text_input("Code:", key="secret_code_input").upper()
-        if st.button("Valider la Quête Secrète"):
-            if codigo == SECRET_CODE:
-                if "secret_code" not in st.session_state["answered_missions"]:
-                    ganar_xp(
-                        df_dragones, st.session_state["current_user"],
-                        SECRET_CODE_XP, st.session_state["current_class"],
-                    )
-                    df_answers = register_answer(
-                        df_answers, st.session_state["current_user"],
-                        st.session_state["current_class"],
-                        {"id": "secret_code", "title": "Quête secrète",
-                         "question": "Code secret", "correct_answer": "Code validé"},
-                        "Code validé", True, SECRET_CODE_XP,
-                    )
-                    st.session_state["answered_missions"].append("secret_code")
-                    st.success(f"Quête accomplie ! +{SECRET_CODE_XP} XP")
-                    st.balloons()
-                else:
-                    st.warning("Tu as déjà validé ce code !")
-            else:
-                st.error("Code invalide.")
-
-    st.markdown(f"### ⚔️️ {t['training']}")
-
-    for mission in MISSIONS:
-        m_id = mission["id"]
-        with st.expander(mission["title"]):
-            col_q1, col_q2 = st.columns([5, 1])
-            with col_q1:
-                st.markdown(f"<div id='game-question'>{mission['question']}</div>", unsafe_allow_html=True)
-            with col_q2:
-                if st.button("🔊", key=f"speak_{m_id}"):
-                    speak_current(mission["question"])
-
-            # Comprobar si el alumno ya intentó esta misión
-            if m_id in st.session_state["answered_missions"]:
-                st.info("✅ Mission déjà évaluée !")
-            else:
-                selected_option = st.radio("Options :", mission["options"], key=f"radio_{m_id}", index=None)
-                if st.button("Valider la réponse", key=f"btn_{m_id}"):
-                    if selected_option is not None:
-                        opcion_elegida_idx = mission["options"].index(selected_option)
-                        es_correcta = opcion_elegida_idx == mission["correct"]
-                        xp_concedido = mission["xp"] if es_correcta else 0
+    try:
+        secret_code = st.secrets.get("secret_code")
+    except Exception:
+        secret_code = None
+    if secret_code:
+        with st.expander(f"🗝️ {t['secret_title']}", expanded=False):
+            codigo = st.text_input("Code:", key="secret_code_input").upper()
+            if st.button("Valider la Quête Secrète"):
+                if codigo == str(secret_code).upper():
+                    if "secret_code" not in st.session_state["answered_missions"]:
+                        ganar_xp(df_dragones, st.session_state["current_user"],
+                                 SECRET_CODE_XP, st.session_state["current_class"])
                         df_answers = register_answer(
                             df_answers, st.session_state["current_user"],
                             st.session_state["current_class"],
-                            {**mission, "correct_answer": mission["options"][mission["correct"]]},
-                            selected_option, es_correcta, xp_concedido,
+                            {"id": "secret_code", "title": "Quête secrète",
+                             "question": "Code secret",
+                             "correct_answer": "Code validé", "area": "culture"},
+                            "Code validé", True, SECRET_CODE_XP,
                         )
-                        if es_correcta:
-                            # Solo se bloquea y da XP la primera vez que se
-                            # supera; fallar permite reintentar y queda
-                            # registrado para el seguimiento del profesor.
-                            st.session_state["answered_missions"].append(m_id)
-                            ganar_xp(
-                                df_dragones, st.session_state["current_user"],
-                                mission["xp"], st.session_state["current_class"],
-                            )
-                            st.success(f"¡Correcto! +{mission['xp']} XP 🌟")
-                            st.balloons()
-                        else:
-                            st.error(f"❌ Incorrect. La bonne réponse était : **{mission['options'][mission['correct']]}**")
-                            st.info(mission["explanation"])
-                            st.info("Tu peux réessayer : ton professeur verra tes progrès.")
-                        st.rerun()
+                        st.session_state["answered_missions"].append("secret_code")
+                        st.success(f"Quête accomplie ! +{SECRET_CODE_XP} XP")
+                        st.balloons()
                     else:
-                        st.warning("Sélectionne une option avant de valider.")
+                        st.warning("Tu as déjà validé ce code !")
+                else:
+                    st.error("Code invalide.")
 
-# --- EL GRIMORIO ---
+    def render_mission(mission, xp_value, key_prefix):
+        global df_answers, df_dragones
+        m_id = mission["id"]
+        area_label = AREAS.get(mission.get("area", ""), "")
+        with st.expander(f"{mission['title']} · {area_label} · +{xp_value} XP"):
+            st.markdown(f"<div id='game-question'>{mission['question']}</div>",
+                        unsafe_allow_html=True)
+            if st.button("🔊 Écouter la question", key=f"speak_{key_prefix}_{m_id}"):
+                speak_current(mission["question"])
+            if m_id in st.session_state["answered_missions"]:
+                st.info("✅ Mission déjà réussie ! Ton dragon a bien mangé.")
+                return
+            selected = st.radio("Options :", mission["options"],
+                                key=f"radio_{key_prefix}_{m_id}", index=None)
+            if st.button("Valider la réponse", key=f"btn_{key_prefix}_{m_id}"):
+                if selected is None:
+                    st.warning("Sélectionne une option avant de valider.")
+                    return
+                correct = mission["options"].index(selected) == mission["correct"]
+                xp = xp_value if correct else 0
+                df_answers = register_answer(
+                    df_answers, st.session_state["current_user"],
+                    st.session_state["current_class"],
+                    {**mission,
+                     "correct_answer": mission["options"][mission["correct"]]},
+                    selected, correct, xp,
+                )
+                if correct:
+                    st.session_state["answered_missions"].append(m_id)
+                    ganar_xp(df_dragones, st.session_state["current_user"],
+                             xp, st.session_state["current_class"])
+                    st.success(f"Correct ! +{xp} XP et +{xp} écailles 🌟")
+                    st.balloons()
+                else:
+                    st.error("❌ Pas encore. La bonne réponse était : "
+                             f"**{mission['options'][mission['correct']]}**")
+                    st.info(mission["explanation"])
+                    st.info("Elle reviendra dans la révision pour nourrir "
+                            "cette zone de ton dragon.")
+                st.rerun()
+
+    for mission in unit_questions(cfg["Curso"], cfg["Unidad"]):
+        render_mission(mission, mission.get("xp", 20), "unit")
+
+    # Repaso espaciado: lo fallado vuelve con XP de repaso.
+    review_ids = failed_question_ids(my_answers())
+    bank = all_questions()
+    review = [bank[qid] for qid in review_ids if qid in bank]
+    if review:
+        st.markdown("### 🔁 Révision : renforce tes zones faibles")
+        for mission in review:
+            render_mission(mission, REVIEW_XP, "review")
+
+# --- LA BOUTIQUE: ESCAMAS, ACCESORIOS Y COLORES ---
+elif st.session_state["page"] == "boutique":
+    st.markdown("<div class='hero-header'><h1>La Boutique</h1>"
+                "<p>Personnalise ton dragon avec tes écailles</p></div>",
+                unsafe_allow_html=True)
+    _mask = (
+        (df_dragones["Propietario"].astype(str) == st.session_state["current_user"])
+        & (df_dragones["Clase"].astype(str) == st.session_state["current_class"])
+    )
+    if not _mask.any():
+        st.error("Dragon introuvable. Reconnecte-toi.")
+        st.stop()
+    mi_dragon = df_dragones[_mask].iloc[0]
+    scales = int(mi_dragon.get("Escamas") or 0)
+    owned = owned_items(mi_dragon.get("Accesorios", "[]"))
+    equipped = equipped_items(mi_dragon.get("Equipado", "{}"))
+    visual_html, _ = get_dragon_visual(
+        int(mi_dragon["XP"]), mi_dragon["Elemento"],
+        mi_dragon.get("Equipado", "{}"), mi_dragon.get("Color", "naturel"),
+    )
+    st.markdown(
+        f"<div class='solid-panel'>{visual_html}"
+        f"<p style='text-align:center;'><strong>🐚 {scales} écailles</strong></p></div>",
+        unsafe_allow_html=True,
+    )
+
+    def save_boutique(new_scales, new_owned, new_equipped=None, new_color=None):
+        fields = {"Escamas": new_scales, "Accesorios": json.dumps(new_owned)}
+        if new_equipped is not None:
+            fields["Equipado"] = json.dumps(new_equipped)
+        if new_color is not None:
+            fields["Color"] = new_color
+        update_student_fields(df_dragones, st.session_state["current_user"],
+                              st.session_state["current_class"], **fields)
+        st.rerun()
+
+    st.markdown("### Accessoires")
+    cols = st.columns(2)
+    for i, item in enumerate(BOUTIQUE):
+        with cols[i % 2]:
+            st.markdown(
+                f"<div class='solid-panel boutique-item'>"
+                f"<div class='emoji'>{item['emoji']}</div>"
+                f"<div class='name'>{item['name']}</div>"
+                f"<div class='price'>🐚 {item['price']} écailles</div></div>",
+                unsafe_allow_html=True,
+            )
+            if item["id"] in owned:
+                label = ("Retirer" if equipped.get(item["slot"]) == item["id"]
+                         else "Porter")
+                if st.button(label, key=f"equip_{item['id']}"):
+                    save_boutique(scales, owned, equip(equipped, item["id"]))
+            elif st.button(f"Acheter · {item['price']} 🐚",
+                           key=f"buy_{item['id']}", disabled=scales < item["price"]):
+                ok, new_scales, new_owned, msg = buy_item(scales, owned, item["id"])
+                if ok:
+                    save_boutique(new_scales, new_owned,
+                                  equip(equipped, item["id"]))
+                else:
+                    st.warning(msg)
+
+    st.markdown("### Couleurs")
+    cols = st.columns(2)
+    for i, color in enumerate(COLORS):
+        with cols[i % 2]:
+            owned_color = color["price"] == 0 or f"color:{color['id']}" in owned
+            current = (mi_dragon.get("Color") or "naturel") == color["id"]
+            st.markdown(
+                f"<div class='solid-panel boutique-item'>"
+                f"<div class='name'>🎨 {color['name']}</div>"
+                f"<div class='price'>"+("Actuelle" if current else "🐚 "+str(color["price"])+" écailles")+"</div></div>",
+                unsafe_allow_html=True,
+            )
+            if not current and st.button(
+                "Appliquer" if owned_color else f"Acheter · {color['price']} 🐚",
+                key=f"color_{color['id']}",
+                disabled=not owned_color and scales < color["price"],
+            ):
+                ok, new_scales, new_owned, msg = buy_color(scales, owned, color["id"])
+                if ok:
+                    save_boutique(new_scales, new_owned, new_color=color["id"])
+                else:
+                    st.warning(msg)
+
+# --- EL MURAL DIARIO Y GRIMORIO ---
 elif st.session_state["page"] == "journal":
-    st.markdown("<div class='hero-header'><h1>Le Grimoire</h1></div>", unsafe_allow_html=True)
-    st.markdown("<div class='solid-panel'>", unsafe_allow_html=True)
-    st.write("Écrivez vos apprentissages du jour en français.")
-
-    with st.form("grimoire_form"):
-        reflexion = st.text_area("Vos pensées :", placeholder="Aujourd'hui j'ai appris...")
-        if st.form_submit_button("Écrire dans le Grimoire (+10 XP)"):
+    st.markdown("<div class='hero-header'><h1>Le Mur du Jour</h1>"
+                "<p>Comment tu te sens et ce que tu as appris</p></div>",
+                unsafe_allow_html=True)
+    with st.form("mural_form"):
+        emocion = st.radio(
+            "Comment tu te sens aujourd'hui ?",
+            ["😀 Content", "🙂 Bien", "😐 Normal", "😕 Un peu perdu",
+             "😴 Fatigué"],
+            horizontal=True,
+        )
+        reflexion = st.text_area(
+            "Aujourd'hui, j'ai appris...",
+            placeholder="Aujourd'hui, j'ai appris...",
+        )
+        if st.form_submit_button(f"Publier sur le mur (+{JOURNAL_XP} XP)"):
             if reflexion:
                 today = datetime.now().strftime("%Y-%m-%d")
                 already_today = (
@@ -392,35 +576,39 @@ elif st.session_state["page"] == "journal":
                     [[
                         st.session_state["current_user"],
                         datetime.now().strftime("%d/%m %H:%M"), reflexion,
-                        st.session_state["current_class"], now_iso(),
+                        st.session_state["current_class"], now_iso(), emocion,
                     ]],
-                    columns=["Propietario", "Date", "Reflexion", "Clase", "FechaISO"],
+                    columns=["Propietario", "Date", "Reflexion", "Clase",
+                             "FechaISO", "Emocion"],
                 )
                 df_journal = pd.concat([new_entry, df_journal], ignore_index=True)
                 save_data(df_journal, FILE_JOURNAL)
                 if already_today:
-                    st.success("Page ajoutée ! Les XP du grimoire sont déjà gagnés aujourd'hui.")
+                    st.success("Publié ! Les XP du mur sont déjà gagnés aujourd'hui.")
                 else:
-                    ganar_xp(
-                        df_dragones, st.session_state["current_user"], 10,
-                        st.session_state["current_class"],
-                    )
-                    st.success("Page ajoutée avec succès ! +10 XP")
+                    ganar_xp(df_dragones, st.session_state["current_user"],
+                             JOURNAL_XP, st.session_state["current_class"])
+                    st.success(f"Publié sur le mur ! +{JOURNAL_XP} XP")
+                st.rerun()
             else:
-                st.error("Le parchemin est vide.")
-    st.markdown("</div>", unsafe_allow_html=True)
+                st.error("Écris ce que tu as appris aujourd'hui.")
 
     mis_entradas = df_journal[
         (df_journal["Propietario"].astype(str) == st.session_state["current_user"])
         & (df_journal["Clase"].astype(str) == st.session_state["current_class"])
     ] if not df_journal.empty else df_journal
-    for i, row in mis_entradas.iterrows():
-        st.markdown(f"<div class='solid-panel' style='padding:15px;'><small style='color:#8B0000;'>{row['Date']}</small><br><i>{row['Reflexion']}</i></div>", unsafe_allow_html=True)
+    for _, row in mis_entradas.iterrows():
+        st.markdown(
+            f"<div class='solid-panel' style='padding:15px;'>"
+            f"<small>{row['Date']} · {row.get('Emocion', '')}</small>"
+            f"<br><i>{row['Reflexion']}</i></div>",
+            unsafe_allow_html=True,
+        )
 
 # --- PANEL DEL PROFESOR ---
 elif st.session_state["page"] == "teacher":
     if st.session_state.get("teacher_authenticated"):
-        render_teacher_panel(df_dragones, df_answers, df_journal)
+        render_teacher_panel(df_dragones, df_answers, df_journal, df_classes)
         if st.button("Retour à l'Académie"):
             nav("login")
     else:
@@ -438,7 +626,7 @@ if (
     st.write("<br><br>", unsafe_allow_html=True)
     st.markdown("---")
 
-    c1, c2, c3, c4 = st.columns(4)
+    c1, c2, c3, c4, c5 = st.columns(5)
     with c1:
         if st.button(f"🐉\n{t['home']}"):
             nav("home")
@@ -446,9 +634,12 @@ if (
         if st.button(f"⚔️\n{t['guild']}"):
             nav("missions")
     with c3:
-        if st.button(f"📖\n{t['journal']}"):
-            nav("journal")
+        if st.button("🛍️\nBoutique"):
+            nav("boutique")
     with c4:
+        if st.button(f"🧱\n{t['journal']}"):
+            nav("journal")
+    with c5:
         if st.button(f"🚪\n{t['logout']}"):
             st.session_state["current_user"] = None
             st.session_state["answered_missions"] = []

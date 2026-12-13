@@ -1,11 +1,12 @@
 """Reglas del juego: experiencia (XP) y evolución del dragón.
 
-Etapas según el XP total:
-- menos de 100 XP: huevo (imagen real según el elemento)
-- de 100 a 299 XP: bebé (imagen real según el elemento)
-- de 300 a 599 XP: dragón joven
-- de 600 a 999 XP: dragón adulto
-- 1000 XP o más: dragón legendario
+Etapas según el XP total (umbrales en core/logic.py, recalibrados
+para que la evolución dure el curso y el legendario sea alcanzable):
+- menos de 60 XP: huevo
+- de 60 a 179 XP: bebé
+- de 180 a 419 XP: dragón joven
+- de 420 a 799 XP: dragón adulto
+- 800 XP o más: dragón legendario
 
 Las cinco etapas tienen imagen real y cada familia se diferencia en
 algo más que el color: lava y brasas en fuego, olas, burbujas y perlas
@@ -14,10 +15,8 @@ en agua, y hojas, ramas y flores en planta.
 
 import streamlit as st
 
+from core.logic import BOUTIQUE, STAGE_LIMITS, color_hue, equipped_items, next_stage_xp, stage_for_xp
 from data.storage import FILE_DRAGONS, normalize_alias, normalize_class, save_data, touch_student
-
-# XP necesario para pasar a la siguiente etapa.
-STAGE_LIMITS = [100, 300, 600, 1000]
 
 # Una imagen real para cada combinación de etapa y familia. La escena
 # añade respiración, balanceo de cabeza, partículas y un soplo elemental
@@ -53,20 +52,25 @@ _STAGE_NAMES = {
 _PARTICLES = "".join(f"<span class='particle p{i}'></span>" for i in range(1, 11))
 
 
-def _stage_visual(stage, key):
+_ITEM_EMOJI = {item["id"]: (item["emoji"], item["slot"]) for item in BOUTIQUE}
+
+
+def _stage_visual(stage, key, equipado=None, color="naturel"):
+    overlays = ""
+    for item_id in (equipped_items(equipado) or {}).values():
+        if item_id in _ITEM_EMOJI:
+            emoji, slot = _ITEM_EMOJI[item_id]
+            overlays += f"<span class='dragon-accessory acc-{slot}' aria-hidden='true'>{emoji}</span>"
+    hue = color_hue(color or "naturel")
+    style = f" style='filter: hue-rotate({hue}deg) drop-shadow(0 10px 14px rgba(10,6,24,.35));'" if hue else ""
     html = (
         f"<div class='dragon-scene scene-{key} scene-{stage}' role='img' "
         f"aria-label='{_STAGE_NAMES[stage][key]}'>"
-        f"<div class='dragon-stage {stage}-{key} glow-{key}'></div>"
+        f"<div class='dragon-stage {stage}-{key} glow-{key}'{style}></div>"
+        f"{overlays}"
         f"<span class='dragon-breath breath-{key}'></span>{_PARTICLES}</div>"
     )
     return html, _STAGE_NAMES[stage][key]
-
-
-_STAGE_VISUALS = {
-    stage: {key: _stage_visual(stage, key) for key in ("feu", "eau", "plante")}
-    for stage in ("egg", "baby", "young", "adult", "legendary")
-}
 
 
 def _element_key(elemento):
@@ -79,33 +83,15 @@ def _element_key(elemento):
     return "plante"
 
 
-def get_dragon_visual(xp, elemento):
-    """Devuelve (html, nombre de la etapa) según el XP y el elemento."""
+def get_dragon_visual(xp, elemento, equipado=None, color="naturel"):
+    """Devuelve (html, nombre de la etapa) según XP, elemento y boutique."""
     key = _element_key(elemento)
-    if xp < 100:
-        stage = "egg"
-    elif xp < 300:
-        stage = "baby"
-    elif xp < 600:
-        stage = "young"
-    elif xp < 1000:
-        stage = "adult"
-    else:
-        stage = "legendary"
-    return _STAGE_VISUALS[stage][key]
+    return _stage_visual(stage_for_xp(xp), key, equipado, color)
 
 
 def get_max_xp(xp):
     """XP que marca el final de la etapa actual (para la barra de progreso)."""
-    if xp < 100:
-        return 100
-    if xp < 300:
-        return 300
-    if xp < 600:
-        return 600
-    if xp < 1000:
-        return 1000
-    return 99999
+    return next_stage_xp(xp) or 99999
 
 
 def add_xp(df_dragones, current_user, cantidad, clase="SIN-CLASE"):
@@ -116,6 +102,9 @@ def add_xp(df_dragones, current_user, cantidad, clase="SIN-CLASE"):
     )
     idx = df_dragones.index[mask].tolist()[0]
     df_dragones.at[idx, "XP"] = int(df_dragones.at[idx, "XP"]) + int(cantidad)
+    # Alimentar al dragón también da escamas para la boutique.
+    if "Escamas" in df_dragones.columns:
+        df_dragones.at[idx, "Escamas"] = int(df_dragones.at[idx, "Escamas"] or 0) + int(cantidad)
     return touch_student(df_dragones, current_user, clase)
 
 

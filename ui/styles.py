@@ -356,6 +356,41 @@ MAIN_CSS = """
         border: 2px solid rgba(212,175,55,.8) !important; border-radius: 10px;
         z-index: 1000001 !important;
     }
+
+    /* Tamagotchi: accesorios de la boutique sobre el dragón. */
+    .dragon-accessory {
+        position: absolute; z-index: 4; pointer-events: none;
+        font-size: clamp(2rem, 12vw, 3.2rem); line-height: 1;
+        filter: drop-shadow(0 4px 6px rgba(10,6,24,.45));
+        animation: dragon-life 5.2s infinite ease-in-out;
+    }
+    .acc-tete { top: 2%; left: 50%; transform: translateX(-50%); }
+    .acc-yeux { top: 24%; left: 50%; transform: translateX(-50%); }
+    .acc-cou { top: 52%; left: 50%; transform: translateX(-50%); }
+    .scene-egg .dragon-accessory { animation: egg-rock 3.6s infinite ease-in-out; }
+
+    /* Áreas fortalecidas, racha, medallas y objetivo de clase. */
+    .area-row { margin: 8px 0; }
+    .area-label { display: flex; justify-content: space-between; font-weight: 800; color: var(--text); }
+    .area-bar { height: 14px; border-radius: 999px; background: #e8dcc0; border: 2px solid rgba(23,19,33,.35); overflow: hidden; }
+    .area-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #2e9e6b, #7ed957); }
+    .tamagotchi-badges { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0; }
+    .tamagotchi-badges span {
+        background: #fff3d6; border: 2px solid var(--card-border); color: var(--text);
+        border-radius: 999px; padding: 6px 12px; font-weight: 800;
+    }
+    .boutique-item { text-align: center; padding: 14px 8px; }
+    .boutique-item .emoji { font-size: 2.6rem; line-height: 1.1; }
+    .boutique-item .name { font-weight: 800; color: var(--text); }
+    .boutique-item .price { font-weight: 700; color: #6b4e00; }
+
+    /* Accesibilidad: foco visible y botones cómodos en móvil. */
+    .stButton > button, .stFormSubmitButton > button { min-height: 52px; }
+    .stButton > button:focus-visible, .stFormSubmitButton > button:focus-visible,
+    div[role="radiogroup"] label:focus-within {
+        outline: 3px solid #1b4fd8 !important; outline-offset: 2px;
+    }
+    .next-stage { color: var(--text) !important; font-weight: 800; }
 </style>
 """
 

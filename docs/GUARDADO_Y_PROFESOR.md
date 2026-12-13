@@ -52,6 +52,7 @@ grimorio da XP una vez al día.
 
 ```toml
 prof_password = "la-contraseña-que-elija-el-profesor"
+secret_code = "el-codigo-secreto-que-elija-el-profesor"
 firebase_service_account = '''
 PEGA AQUÍ TODO EL JSON DESCARGADO
 '''
@@ -89,3 +90,19 @@ El panel ofrece, por clase o todas:
   el dragón con su código personal y verlo en el panel.
 - Decidir la política de archivo al acabar el curso: descargar el Excel
   de la clase y borrar o archivar sus datos en Firestore.
+
+
+## Novedades Tamagotchi (13 de diciembre de 2026)
+
+- El profesor configura por código de clase el curso, la unidad
+  activa y el objetivo semanal desde su panel. Sin configurar, la
+  clase ve 1º ESO, unidad 1.
+- El código de la misión secreta ya no está en el repositorio: se
+  pone como `secret_code` en los Secrets. Si no está, la misión
+  secreta simplemente no aparece.
+- El panel incluye ranking solo para el profesor, restablecer el
+  código personal de un alumno, archivar una clase con copia previa
+  y modo demostración para el tribunal con datos de ejemplo.
+- Las escamas de la boutique, la racha, el mural y las áreas
+  fortalecidas se guardan con el alumno y sus respuestas, en las
+  mismas tablas y colecciones de siempre más `dragon_classes`.

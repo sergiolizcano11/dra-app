@@ -1,10 +1,7 @@
-streamlit
-pandas
-watchdog
-qrcode
-Pillow
-fpdf
-gTTS
-streamlit-audiorec
-openpyxl
-firebase-admin
+streamlit>=1.37,<2
+pandas>=2.0,<3
+gTTS>=2.5,<3
+streamlit-audiorec>=0.1.3
+openpyxl>=3.1,<4
+firebase-admin>=6.5,<7
+Pillow>=10,<12

@@ -32,30 +32,44 @@ import pandas as pd
 FILE_DRAGONS = "dragones_db.csv"
 FILE_JOURNAL = "grimorio_db.csv"
 FILE_ANSWERS = "respuestas_db.csv"
+FILE_CLASSES = "clases_db.csv"
 
 DRAGON_COLUMNS = [
     "Propietario", "NombreDragon", "Elemento", "XP",
     "Clase", "CodigoHash", "FechaAlta", "UltimaActividad",
+    # Tamagotchi: escamas para la boutique, personalización y racha.
+    "Escamas", "Accesorios", "Equipado", "Color", "Racha", "UltimoDia",
 ]
-JOURNAL_COLUMNS = ["Propietario", "Date", "Reflexion", "Clase", "FechaISO"]
+JOURNAL_COLUMNS = ["Propietario", "Date", "Reflexion", "Clase", "FechaISO", "Emocion"]
 ANSWER_COLUMNS = [
     "FechaISO", "Alias", "Clase", "MisionId", "Mision", "Pregunta",
     "Respuesta", "RespuestaCorrecta", "Correcta", "Intento", "XPConcedido",
+    "Curso", "Unidad", "Area",
+]
+CLASS_COLUMNS = [
+    "Clase", "Curso", "Unidad", "ObjetivoSemanal", "Archivada",
+    "FechaActualizacion",
 ]
 
 _COLUMNS = {
     FILE_DRAGONS: DRAGON_COLUMNS,
     FILE_JOURNAL: JOURNAL_COLUMNS,
     FILE_ANSWERS: ANSWER_COLUMNS,
+    FILE_CLASSES: CLASS_COLUMNS,
 }
 _COLLECTIONS = {
     FILE_DRAGONS: "dragon_students",
     FILE_JOURNAL: "dragon_journal",
     FILE_ANSWERS: "dragon_answers",
+    FILE_CLASSES: "dragon_classes",
 }
+_NUMERIC_COLUMNS = {"XP", "Escamas", "Racha", "ObjetivoSemanal"}
 
 _cloud_client = None
 _cloud_error = ""
+# Huellas de los documentos ya sincronizados en esta sesión: solo se
+# escriben en Firestore los que han cambiado, no la tabla entera.
+_synced_hashes = {}
 
 
 def now_iso():
@@ -112,8 +126,9 @@ def _read_local(file):
     except Exception:
         return pd.DataFrame(columns=columns)
     df = _ensure_columns(df, columns)
-    if file == FILE_DRAGONS and not df.empty:
-        df["XP"] = pd.to_numeric(df["XP"], errors="coerce").fillna(0).astype(int)
+    if not df.empty:
+        for col in _NUMERIC_COLUMNS & set(columns):
+            df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0).astype(int)
     return df
 
 
@@ -176,7 +191,9 @@ def _firestore():
 
 
 def _doc_id(file, row):
-    if file == FILE_DRAGONS:
+    if file == FILE_CLASSES:
+        raw = f"clase|{normalize_class(row.get('Clase'))}"
+    elif file == FILE_DRAGONS:
         raw = f"{normalize_class(row.get('Clase'))}|{normalize_alias(row.get('Propietario'))}"
     elif file == FILE_ANSWERS:
         raw = "|".join(str(row.get(c, "")) for c in
@@ -187,18 +204,36 @@ def _doc_id(file, row):
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:40]
 
 
+def _row_data(file, row):
+    data = {}
+    for c in _COLUMNS[file]:
+        value = row.get(c, "")
+        data[c] = int(value or 0) if c in _NUMERIC_COLUMNS else str(value or "")
+    return data
+
+
 def _sync_to_cloud(file, df):
+    """Escribe en Firestore solo los documentos nuevos o modificados."""
     db = _firestore()
     if db is None:
         return False
     try:
         batch = db.batch()
         collection = db.collection(_COLLECTIONS[file])
+        pending = {}
         for _, row in df.iterrows():
-            data = {c: (int(row[c]) if c == "XP" else str(row.get(c, "")))
-                    for c in _COLUMNS[file]}
-            batch.set(collection.document(_doc_id(file, row)), data)
-        batch.commit()
+            data = _row_data(file, row)
+            doc_id = _doc_id(file, row)
+            fingerprint = hashlib.sha256(
+                json.dumps(data, sort_keys=True).encode("utf-8")
+            ).hexdigest()
+            if _synced_hashes.get((file, doc_id)) == fingerprint:
+                continue
+            batch.set(collection.document(doc_id), data)
+            pending[(file, doc_id)] = fingerprint
+        if pending:
+            batch.commit()
+            _synced_hashes.update(pending)
         return True
     except Exception as exc:
         global _cloud_error
@@ -219,8 +254,14 @@ def _load_from_cloud(file):
     if not rows:
         return None
     df = _ensure_columns(pd.DataFrame(rows).fillna(""), _COLUMNS[file])
-    if file == FILE_DRAGONS:
-        df["XP"] = pd.to_numeric(df["XP"], errors="coerce").fillna(0).astype(int)
+    for col in _NUMERIC_COLUMNS & set(_COLUMNS[file]):
+        df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0).astype(int)
+    # Lo leído de la nube ya está sincronizado: no reescribirlo.
+    for _, row in df.iterrows():
+        data = _row_data(file, row)
+        _synced_hashes[(file, _doc_id(file, row))] = hashlib.sha256(
+            json.dumps(data, sort_keys=True).encode("utf-8")
+        ).hexdigest()
     return df
 
 
@@ -289,6 +330,9 @@ def register_answer(df_answers, alias, clase, mission, respuesta, correcta, xp):
         "Correcta": str(bool(correcta)),
         "Intento": str(previous + 1),
         "XPConcedido": str(int(xp)),
+        "Curso": mission.get("course", ""),
+        "Unidad": mission.get("unit", ""),
+        "Area": mission.get("area", ""),
     }
     df_answers = pd.concat([df_answers, pd.DataFrame([row])], ignore_index=True)
     return save_data(df_answers, FILE_ANSWERS)
@@ -301,4 +345,60 @@ def touch_student(df_dragones, alias, clase):
     )
     if mask.any():
         df_dragones.loc[mask, "UltimaActividad"] = now_iso()
+    return df_dragones
+
+
+# --- Configuración por clase (curso, unidad activa, objetivo) ---
+
+def class_config(df_classes, clase, default_course="1ESO", default_unit=""):
+    """Configuración de una clase; valores por defecto si no existe."""
+    clase = normalize_class(clase)
+    if df_classes is not None and not df_classes.empty:
+        rows = df_classes[df_classes["Clase"].astype(str).str.upper() == clase]
+        if not rows.empty:
+            row = rows.iloc[0]
+            return {
+                "Clase": clase,
+                "Curso": str(row.get("Curso") or default_course),
+                "Unidad": str(row.get("Unidad") or default_unit),
+                "ObjetivoSemanal": int(row.get("ObjetivoSemanal") or 0),
+                "Archivada": str(row.get("Archivada", "")).lower() in ("true", "1", "sí", "si"),
+            }
+    return {
+        "Clase": clase, "Curso": default_course, "Unidad": default_unit,
+        "ObjetivoSemanal": 0, "Archivada": False,
+    }
+
+
+def save_class_config(df_classes, clase, curso, unidad, objetivo, archivada=False):
+    clase = normalize_class(clase)
+    row = {
+        "Clase": clase, "Curso": curso, "Unidad": unidad,
+        "ObjetivoSemanal": int(objetivo or 0),
+        "Archivada": str(bool(archivada)),
+        "FechaActualizacion": now_iso(),
+    }
+    if df_classes is None or df_classes.empty:
+        df_classes = pd.DataFrame(columns=CLASS_COLUMNS)
+    mask = df_classes["Clase"].astype(str).str.upper() == clase
+    if mask.any():
+        for key, value in row.items():
+            df_classes.loc[mask, key] = value
+    else:
+        df_classes = pd.concat([df_classes, pd.DataFrame([row])], ignore_index=True)
+    return save_data(df_classes, FILE_CLASSES)
+
+
+def update_student_fields(df_dragones, alias, clase, **fields):
+    """Actualiza campos de un alumno y guarda. Devuelve la tabla."""
+    mask = (
+        (df_dragones["Propietario"].astype(str).str.upper() == normalize_alias(alias))
+        & (df_dragones["Clase"].astype(str).str.upper() == normalize_class(clase))
+    )
+    if mask.any():
+        for key, value in fields.items():
+            if key in df_dragones.columns:
+                df_dragones.loc[mask, key] = value
+        df_dragones.loc[mask, "UltimaActividad"] = now_iso()
+        save_data(df_dragones, FILE_DRAGONS)
     return df_dragones
