@@ -216,8 +216,7 @@ if st.session_state["page"] == "login":
             f"<span class='egg' style=\"background-image:url('{egg_visual(el)}')\"></span>"
             for el in ("feu", "eau", "plante")
         )
-        + "</div>",
-        unsafe_allow_html=True,
+        + "</div>"
     )
     with st.form("login_form"):
         st.markdown("<h3 style='text-align:center;'>Entrez dans l'Académie</h3>", unsafe_allow_html=True)
@@ -421,9 +420,9 @@ elif st.session_state["page"] == "home":
     )
     # Un solo bloque HTML: si se abre y se cierra el panel en llamadas
     # separadas, Streamlit deja un recuadro vacío y el contenido fuera.
-    # Sin sangría dentro del HTML: Markdown la interpretaría como
-    # bloque de código y se vería el HTML en crudo.
-    st.markdown(
+    # st.html, no Markdown: con la imagen incrustada y tantos bloques
+    # anidados, Markdown lo mostraba como código en crudo.
+    st.html(
         "<div class='solid-panel'>"
         f"<h2 style='text-align:center;'>{mi_dragon['NombreDragon']}</h2>"
         f"<p style='text-align:center;'><strong>Élément:</strong> {mi_dragon['Elemento']}</p>"
