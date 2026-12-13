@@ -182,24 +182,30 @@ MAIN_CSS = """
 
     /* Escena viva del dragón: respiración, cabeza, partículas y soplo. */
     .dragon-scene {
-        position: relative; width: min(350px, 90vw); aspect-ratio: 1 / 1;
-        margin: 18px auto 8px; overflow: visible;
+        position: relative; width: min(275px, 78vw); aspect-ratio: 1 / 1;
+        margin: 10px auto 2px; overflow: visible;
+    }
+    /* Sombra suave en el suelo del hábitat, sin tarjeta ni marco. */
+    .dragon-scene::after {
+        content: ""; position: absolute; left: 18%; right: 18%; bottom: 3%;
+        height: 9%; border-radius: 50%; z-index: 0;
+        background: radial-gradient(ellipse at center, rgba(10,6,24,.5), rgba(10,6,24,0) 70%);
     }
     .dragon-stage {
-        position: absolute; inset: 0; margin: auto;
-        width: 92%; aspect-ratio: 1 / 1;
-        background-color: #fffdf7;
+        position: absolute; inset: 0; margin: auto; z-index: 1;
+        width: 94%; height: 94%;
+        background-color: transparent;
         background-size: contain; background-repeat: no-repeat; background-position: center;
-        border: 3px solid var(--accent); border-radius: 28px;
-        box-shadow: 0 18px 38px rgba(23,19,33,.28), inset 0 0 0 6px rgba(255,244,214,.8);
+        border: none; border-radius: 0; box-shadow: none;
+        filter: drop-shadow(0 10px 14px rgba(10,6,24,.35));
         transform-origin: 38% 36%;
         animation: dragon-life 5.2s infinite ease-in-out;
         will-change: transform, filter;
     }
     .scene-egg .dragon-stage { animation: egg-rock 3.6s infinite ease-in-out; }
-    .glow-feu { box-shadow: 0 18px 42px rgba(255,69,0,.42), inset 0 0 0 6px rgba(255,225,190,.9); }
-    .glow-eau { box-shadow: 0 18px 42px rgba(0,150,255,.40), inset 0 0 0 6px rgba(205,240,255,.9); }
-    .glow-plante { box-shadow: 0 18px 42px rgba(50,180,80,.40), inset 0 0 0 6px rgba(220,255,215,.9); }
+    .glow-feu { filter: drop-shadow(0 10px 18px rgba(255,69,0,.55)); }
+    .glow-eau { filter: drop-shadow(0 10px 18px rgba(0,150,255,.55)); }
+    .glow-plante { filter: drop-shadow(0 10px 18px rgba(50,180,80,.55)); }
 
     /* Respira, mira a un lado y agacha la cabeza justo antes de soplar. */
     @keyframes dragon-life {
@@ -244,7 +250,7 @@ MAIN_CSS = """
         94%, 100% { opacity: 0; transform: scaleX(1.35) scaleY(1.35) translateX(-8%); }
     }
     .dragon-scene:hover .dragon-breath { animation-duration: 2.6s; }
-    .dragon-scene:hover .dragon-stage { filter: brightness(1.06); }
+    .dragon-scene:hover .dragon-stage { filter: brightness(1.06) drop-shadow(0 10px 16px rgba(10,6,24,.4)); }
 
     /* Partículas propias de cada familia. */
     .particle { position: absolute; z-index: 4; pointer-events: none; opacity: 0; }

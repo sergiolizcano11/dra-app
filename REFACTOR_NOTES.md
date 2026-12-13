@@ -115,3 +115,14 @@ la misma que en `main`.
   `docs/GUARDADO_Y_PROFESOR.md` y `firebase/firestore.rules`.
 - `main` sigue intacta; todo va en `refactor/modular-dragon` para que
   Sergio lo pruebe antes de fusionar.
+
+## Dragón integrado en el hábitat (13 de diciembre de 2026)
+
+- Sergio prefiere que el huevo y el dragón no se vean como una imagen
+  en una tarjeta, sino integrados en el hábitat, y algo más pequeños.
+- Se generaron versiones `*_sin_fondo.svg` de las 15 imágenes con el
+  fondo retirado y transparencia; los originales de Sergio y las
+  ilustraciones de joven/adulto/legendario se conservan intactos.
+- La escena ya no tiene fondo blanco, borde ni marco: solo el dragón
+  con sombra suave en el suelo, resplandor de su elemento y tamaño
+  reducido (275 px máximo).
