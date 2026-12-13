@@ -335,7 +335,16 @@ MAIN_CSS = """
     div[data-testid="stAlert"] { border-radius: 14px; border: 2px solid rgba(23,19,33,.25); }
     div[data-testid="stAlert"] p { color: var(--text) !important; font-weight: 600; }
 
-    #MainMenu {visibility: hidden;} footer {visibility: hidden;} header {visibility: hidden;}
+    #MainMenu {visibility: hidden;} footer {visibility: hidden;}
+    /* No ocultar el header entero: dentro va el botón que abre la barra
+       lateral, donde están el idioma y el espacio del profesor. */
+    header[data-testid="stHeader"] { background: transparent !important; }
+    [data-testid="stToolbar"] { visibility: hidden; }
+    [data-testid="stSidebarCollapsedControl"],
+    [data-testid="collapsedControl"] {
+        visibility: visible !important; color: #fff !important;
+        background: rgba(23,19,33,.55); border-radius: 10px;
+    }
 </style>
 """
 
