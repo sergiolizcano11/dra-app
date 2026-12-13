@@ -111,3 +111,87 @@ class TestStorageHelpers(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSegundaRonda(unittest.TestCase):
+    def test_time_of_day_and_mood(self):
+        from core.logic import dragon_mood, time_of_day
+        self.assertEqual(time_of_day(8), "matin")
+        self.assertEqual(time_of_day(13), "jour")
+        self.assertEqual(time_of_day(20), "crepuscule")
+        self.assertEqual(time_of_day(2), "nuit")
+        mood, msg = dragon_mood("2026-12-01T09:00:00+00:00",
+                                today=date(2026, 12, 13))
+        self.assertEqual(mood, "faim")
+        self.assertIn("sans pression", msg)  # hambre sin castigar
+
+    def test_spaced_review_1_3_7(self):
+        from core.logic import review_schedule
+        answers = [{"MisionId": "q1", "Correcta": "False",
+                    "FechaISO": "2026-12-12T09:00:00+00:00"}]
+        due, upcoming = review_schedule(answers, today=date(2026, 12, 12))
+        self.assertEqual((due, upcoming), ([], ["q1"]))  # vuelve mañana
+        due, _ = review_schedule(answers, today=date(2026, 12, 13))
+        self.assertEqual(due, ["q1"])
+        answers.append({"MisionId": "q1", "Correcta": "False",
+                        "FechaISO": "2026-12-13T09:00:00+00:00"})
+        due, upcoming = review_schedule(answers, today=date(2026, 12, 15))
+        self.assertEqual((due, upcoming), ([], ["q1"]))  # 3 días
+        due, _ = review_schedule(answers, today=date(2026, 12, 16))
+        self.assertEqual(due, ["q1"])
+        answers.append({"MisionId": "q1", "Correcta": "True",
+                        "FechaISO": "2026-12-16T09:00:00+00:00"})
+        self.assertEqual(review_schedule(answers, today=date(2026, 12, 20)),
+                         ([], []))
+
+    def test_shuffled_options_stable_and_correct(self):
+        from core.logic import shuffled_options
+        question = {"id": "q1", "options": ["a", "b", "c", "d"], "correct": 2}
+        options, index = shuffled_options(question, "A07|3E-2026")
+        self.assertEqual(sorted(options), ["a", "b", "c", "d"])
+        self.assertEqual(options[index], "c")
+        self.assertEqual(shuffled_options(question, "A07|3E-2026"),
+                         (options, index))  # estable al recargar
+
+    def test_journey_and_sets(self):
+        from core.logic import buy_set, journey_nodes, set_price
+        units = [{"id": "u1", "title": "U1",
+                  "questions": [{"id": "q1"}, {"id": "q2"}]},
+                 {"id": "u2", "title": "U2", "questions": [{"id": "q3"}]}]
+        answers = [{"MisionId": "q1", "Correcta": "True"},
+                   {"MisionId": "q2", "Correcta": "True"}]
+        nodes = journey_nodes(answers, units, "u2")
+        self.assertEqual([n["state"] for n in nodes], ["done", "current"])
+        self.assertEqual(set_price("sorcier", []), 60 + 70 - 20)
+        ok, scales, owned, equipped, _ = buy_set(200, [], {}, "sorcier")
+        self.assertTrue(ok)
+        self.assertEqual(scales, 90)
+        self.assertEqual(equipped, {"tete": "chapeau", "yeux": "lunettes"})
+
+    def test_weekly_accuracy_and_diploma(self):
+        from core.diploma import diploma_pdf
+        from core.logic import weekly_accuracy
+        answers = [
+            {"FechaISO": "2026-12-07T09:00:00+00:00", "Correcta": "True"},
+            {"FechaISO": "2026-12-08T09:00:00+00:00", "Correcta": "False"},
+        ]
+        weekly = weekly_accuracy(answers)
+        self.assertEqual(weekly[0]["pct"], 50)
+        pdf = diploma_pdf("A07", "Ignis", "Bébé de Feu", 2, 210, "13/12/2026")
+        self.assertTrue(pdf.startswith(b"%PDF"))
+        self.assertIn(b"Ignis", pdf)
+
+    def test_custom_questions_roundtrip(self):
+        import pandas as pd
+        from data.storage import custom_questions
+        df = pd.DataFrame([[
+            "prof-1", "1ESO", "1eso-u1", "grammaire", "Être",
+            "Je ___ content.", "suis", "es", "est", "sont", 0,
+            "Je suis.", "20", "True", "2026-12-13",
+        ]], columns=["Id", "Curso", "Unidad", "Area", "Titulo", "Pregunta",
+                     "Opcion1", "Opcion2", "Opcion3", "Opcion4", "Correcta",
+                     "Explicacion", "XP", "Activa", "FechaAlta"])
+        questions = custom_questions(df, "1ESO", "1eso-u1")
+        self.assertEqual(len(questions), 1)
+        self.assertEqual(questions[0]["options"][0], "suis")
+        self.assertEqual(custom_questions(df, "2ESO", "1eso-u1"), [])

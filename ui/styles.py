@@ -391,30 +391,106 @@ MAIN_CSS = """
         outline: 3px solid #1b4fd8 !important; outline-offset: 2px;
     }
     .next-stage { color: var(--text) !important; font-weight: 800; }
+
+    /* --- Escena viva: hábitat por familia y momento del día --- */
+    .dragon-scene {
+        width: min(340px, 92vw); border-radius: 26px; overflow: hidden;
+        border: 3px solid rgba(255,225,150,.85);
+        box-shadow: 0 18px 38px rgba(8,5,35,.45);
+    }
+    .dragon-scene .sky { position: absolute; inset: 0; z-index: 0; }
+    .dragon-scene .ground {
+        position: absolute; left: -10%; right: -10%; bottom: -14%; height: 34%;
+        border-radius: 50% 50% 0 0; z-index: 0;
+    }
+    .dragon-scene .sunmoon {
+        position: absolute; top: 7%; right: 9%; width: 44px; height: 44px;
+        border-radius: 50%; z-index: 0;
+    }
+    .habitat-feu .sky { background: linear-gradient(180deg,#3b1d5e,#8a2f4b 55%,#e06a3b); }
+    .habitat-feu .ground { background: radial-gradient(ellipse at 50% 0,#5a2a1a,#2a1410 75%); }
+    .habitat-eau .sky { background: linear-gradient(180deg,#123a6e,#1f6f9e 55%,#7fd4e8); }
+    .habitat-eau .ground { background: radial-gradient(ellipse at 50% 0,#1d7f8c,#0d3f57 78%); }
+    .habitat-plante .sky { background: linear-gradient(180deg,#1e4d3a,#3f8f5a 55%,#b7e26b); }
+    .habitat-plante .ground { background: radial-gradient(ellipse at 50% 0,#2f7a3d,#173d24 78%); }
+    .tod-matin .sunmoon { background: radial-gradient(circle,#fff7cf,#ffd97a); box-shadow:0 0 26px 8px rgba(255,217,122,.65); }
+    .tod-jour .sunmoon { background: radial-gradient(circle,#ffffff,#ffe98a); box-shadow:0 0 30px 10px rgba(255,233,138,.75); }
+    .tod-crepuscule .sunmoon { background: radial-gradient(circle,#ffe3b3,#ff9a5c); box-shadow:0 0 26px 8px rgba(255,154,92,.65); top:16%; }
+    .tod-nuit .sky { filter: brightness(.62) saturate(.85); }
+    .tod-nuit .sunmoon { background: radial-gradient(circle at 38% 34%,#ffffff,#cfd8ff 70%); box-shadow:0 0 22px 6px rgba(207,216,255,.55); }
+    .dragon-scene .stars {
+        position:absolute; inset:0; z-index:0; opacity:0;
+        background:
+          radial-gradient(circle at 14% 16%,#fff 0 1.6px,transparent 2.6px),
+          radial-gradient(circle at 34% 9%,#fff 0 1.2px,transparent 2px),
+          radial-gradient(circle at 58% 20%,#fff 0 1.5px,transparent 2.4px),
+          radial-gradient(circle at 80% 12%,#fff 0 1.2px,transparent 2px),
+          radial-gradient(circle at 68% 32%,#fff 0 1px,transparent 1.8px);
+    }
+    .tod-nuit .stars, .tod-crepuscule .stars { opacity:.95; }
+    .dragon-stage { width: 76%; height: 76%; bottom: 4%; top: auto; }
+    .speech-bubble {
+        position: relative; max-width: 430px; margin: 12px auto 2px;
+        background: #fff; color: var(--text); font-weight: 700;
+        border: 2px solid var(--card-border); border-radius: 18px;
+        padding: 10px 16px; text-align: center;
+        box-shadow: 0 8px 20px rgba(8,5,35,.25);
+    }
+    .speech-bubble::after {
+        content:""; position:absolute; left:50%; bottom:-12px; margin-left:-9px;
+        border: 9px solid transparent; border-top-color:#fff; border-bottom:0;
+    }
+    .evolution-ceremony {
+        text-align:center; font-family:'Bangers',cursive; letter-spacing:2px;
+        font-size: clamp(1.7rem,6vw,2.5rem); color:#7f1d1d;
+        animation: ceremony-pop 1.6s ease-out;
+    }
+    @keyframes ceremony-pop {
+        0% { transform: scale(.6); opacity:0; }
+        55% { transform: scale(1.12); opacity:1; }
+        100% { transform: scale(1); opacity:1; }
+    }
+    /* Mapa del viaje por unidades */
+    .journey { display:flex; align-items:flex-start; justify-content:center; gap:0; margin:14px 0 4px; flex-wrap:wrap; }
+    .journey-node { text-align:center; width:118px; position:relative; padding:0 4px; }
+    .journey-node .dot {
+        width:58px; height:58px; margin:0 auto; border-radius:50%;
+        display:flex; align-items:center; justify-content:center;
+        font-size:1.55rem; border:3px solid #171321; background:#e8dcc0;
+    }
+    .journey-node.done .dot { background:linear-gradient(180deg,#ffe27a,#d4af37); }
+    .journey-node.current .dot { background:#fff; box-shadow:0 0 0 5px rgba(212,175,55,.55); animation: ceremony-pop 1.2s ease-out; }
+    .journey-node.locked { opacity:.55; }
+    .journey-node .label { font-weight:800; font-size:.8rem; color:var(--text); margin-top:5px; line-height:1.2; }
+    .journey-node .progress { font-weight:700; font-size:.78rem; color:#6b4e00; }
+    .journey-link { flex:0 0 26px; height:5px; margin-top:27px; border-radius:99px; background:repeating-linear-gradient(90deg,#c99a2c 0 6px,transparent 6px 12px); }
+    /* Huevos de familia en entrada y adopción */
+    .egg-row { display:flex; justify-content:center; gap:14px; margin:6px 0 2px; }
+    .egg-row .egg {
+        width:86px; height:86px; background-size:contain; background-repeat:no-repeat;
+        background-position:center; animation: egg-rock 3.6s infinite ease-in-out;
+        filter: drop-shadow(0 8px 10px rgba(8,5,35,.45));
+    }
+    .egg-row .egg:nth-child(2) { animation-delay:.7s; }
+    .egg-row .egg:nth-child(3) { animation-delay:1.3s; }
+    .family-card { text-align:center; padding:12px 6px; }
+    .family-card .egg { width:104px; height:104px; margin:0 auto; background-size:contain; background-repeat:no-repeat; background-position:center; }
+    .family-card .name { font-weight:900; color:var(--text); margin-top:4px; }
+    .family-card .desc { font-weight:600; color:var(--muted); font-size:.86rem; }
+    /* Letra grande opcional y movimiento reducido en lo nuevo */
+    .font-large, .font-large p, .font-large label, .font-large .stMarkdown p { font-size:1.16rem !important; }
+    @media (prefers-reduced-motion: reduce) {
+        .egg-row .egg, .evolution-ceremony, .journey-node.current .dot { animation:none !important; }
+    }
 </style>
 """
 
-_IMAGE_CLASSES = [
-    "egg-feu", "egg-eau", "egg-plante",
-    "baby-feu", "baby-eau", "baby-plante",
-    "young-feu", "young-eau", "young-plante",
-    "adult-feu", "adult-eau", "adult-plante",
-    "legendary-feu", "legendary-eau", "legendary-plante",
-]
-_IMAGE_KEYS = [
-    "egg_feu", "egg_eau", "egg_plante",
-    "baby_feu", "baby_eau", "baby_plante",
-    "young_feu", "young_eau", "young_plante",
-    "adult_feu", "adult_eau", "adult_plante",
-    "legendary_feu", "legendary_eau", "legendary_plante",
-]
+def apply_styles(dragon_images=None):
+    """Aplica el CSS general.
 
-
-def apply_styles(dragon_images):
-    """Aplica el CSS general y conecta cada imagen con su clase CSS."""
+    Las imágenes ya no se incrustan todas aquí: cada escena lleva solo
+    la suya como fondo en línea (ver core/game.py), así la página pesa
+    mucho menos en cada recarga. El parámetro se conserva por
+    compatibilidad con llamadas antiguas.
+    """
     st.markdown(MAIN_CSS, unsafe_allow_html=True)
-    rules = "\n".join(
-        f".{css_class} {{ background-image: url('{dragon_images[key]}'); }}"
-        for css_class, key in zip(_IMAGE_CLASSES, _IMAGE_KEYS)
-    )
-    st.markdown(f"<style>{rules}</style>", unsafe_allow_html=True)

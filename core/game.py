@@ -15,7 +15,8 @@ en agua, y hojas, ramas y flores en planta.
 
 import streamlit as st
 
-from core.logic import BOUTIQUE, STAGE_LIMITS, color_hue, equipped_items, next_stage_xp, stage_for_xp
+from core.logic import BOUTIQUE, STAGE_LIMITS, color_hue, equipped_items, next_stage_xp, stage_for_xp, time_of_day
+from ui.images import dragon_image
 from data.storage import FILE_DRAGONS, normalize_alias, normalize_class, save_data, touch_student
 
 # Una imagen real para cada combinación de etapa y familia. La escena
@@ -55,18 +56,43 @@ _PARTICLES = "".join(f"<span class='particle p{i}'></span>" for i in range(1, 11
 _ITEM_EMOJI = {item["id"]: (item["emoji"], item["slot"]) for item in BOUTIQUE}
 
 
-def _stage_visual(stage, key, equipado=None, color="naturel"):
+def _stage_visual(stage, key, equipado=None, color="naturel", hour=None,
+                  preview_equipado=None, preview_color=None):
+    """Escena viva: hábitat por familia y momento del día.
+
+    Solo se incrusta la imagen de esta etapa/familia, no las quince.
+    ``preview_*`` permite ver un accesorio o color en la boutique
+    antes de comprarlo, sin guardar nada.
+    """
+    if preview_equipado is not None:
+        equipado = preview_equipado
+    if preview_color is not None:
+        color = preview_color
     overlays = ""
     for item_id in (equipped_items(equipado) or {}).values():
         if item_id in _ITEM_EMOJI:
             emoji, slot = _ITEM_EMOJI[item_id]
             overlays += f"<span class='dragon-accessory acc-{slot}' aria-hidden='true'>{emoji}</span>"
     hue = color_hue(color or "naturel")
-    style = f" style='filter: hue-rotate({hue}deg) drop-shadow(0 10px 14px rgba(10,6,24,.35));'" if hue else ""
+    image = dragon_image(f"{stage}_{key}")
+    style = f"background-image:url('{image}');"
+    if hue:
+        style += f" filter: hue-rotate({hue}deg) drop-shadow(0 10px 14px rgba(10,6,24,.35));"
+    if hour is None:
+        try:
+            from zoneinfo import ZoneInfo
+            from datetime import datetime
+            hour = datetime.now(ZoneInfo("Europe/Madrid")).hour
+        except Exception:
+            from datetime import datetime
+            hour = datetime.now().hour
+    tod = time_of_day(hour)
     html = (
-        f"<div class='dragon-scene scene-{key} scene-{stage}' role='img' "
-        f"aria-label='{_STAGE_NAMES[stage][key]}'>"
-        f"<div class='dragon-stage {stage}-{key} glow-{key}'{style}></div>"
+        f"<div class='dragon-scene scene-{key} scene-{stage} habitat-{key} tod-{tod}' "
+        f"role='img' aria-label='{_STAGE_NAMES[stage][key]}'>"
+        f"<span class='sky'></span><span class='stars'></span>"
+        f"<span class='sunmoon'></span><span class='ground'></span>"
+        f"<div class='dragon-stage {stage}-{key} glow-{key}' style=\"{style}\"></div>"
         f"{overlays}"
         f"<span class='dragon-breath breath-{key}'></span>{_PARTICLES}</div>"
     )
@@ -83,10 +109,17 @@ def _element_key(elemento):
     return "plante"
 
 
-def get_dragon_visual(xp, elemento, equipado=None, color="naturel"):
+def get_dragon_visual(xp, elemento, equipado=None, color="naturel",
+                      hour=None, preview_equipado=None, preview_color=None):
     """Devuelve (html, nombre de la etapa) según XP, elemento y boutique."""
     key = _element_key(elemento)
-    return _stage_visual(stage_for_xp(xp), key, equipado, color)
+    return _stage_visual(stage_for_xp(xp), key, equipado, color, hour,
+                         preview_equipado, preview_color)
+
+
+def egg_visual(elemento):
+    """Imagen del huevo de una familia, para entrada y adopción."""
+    return dragon_image(f"egg_{_element_key(elemento)}")
 
 
 def get_max_xp(xp):

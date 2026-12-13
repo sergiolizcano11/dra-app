@@ -33,6 +33,7 @@ FILE_DRAGONS = "dragones_db.csv"
 FILE_JOURNAL = "grimorio_db.csv"
 FILE_ANSWERS = "respuestas_db.csv"
 FILE_CLASSES = "clases_db.csv"
+FILE_CUSTOM_QUESTIONS = "preguntas_profesor_db.csv"
 
 DRAGON_COLUMNS = [
     "Propietario", "NombreDragon", "Elemento", "XP",
@@ -51,19 +52,27 @@ CLASS_COLUMNS = [
     "FechaActualizacion",
 ]
 
+CUSTOM_QUESTION_COLUMNS = [
+    "Id", "Curso", "Unidad", "Area", "Titulo", "Pregunta",
+    "Opcion1", "Opcion2", "Opcion3", "Opcion4", "Correcta",
+    "Explicacion", "XP", "Activa", "FechaAlta",
+]
+
 _COLUMNS = {
     FILE_DRAGONS: DRAGON_COLUMNS,
     FILE_JOURNAL: JOURNAL_COLUMNS,
     FILE_ANSWERS: ANSWER_COLUMNS,
     FILE_CLASSES: CLASS_COLUMNS,
+    FILE_CUSTOM_QUESTIONS: CUSTOM_QUESTION_COLUMNS,
 }
 _COLLECTIONS = {
     FILE_DRAGONS: "dragon_students",
     FILE_JOURNAL: "dragon_journal",
     FILE_ANSWERS: "dragon_answers",
     FILE_CLASSES: "dragon_classes",
+    FILE_CUSTOM_QUESTIONS: "dragon_custom_questions",
 }
-_NUMERIC_COLUMNS = {"XP", "Escamas", "Racha", "ObjetivoSemanal"}
+_NUMERIC_COLUMNS = {"XP", "Escamas", "Racha", "ObjetivoSemanal", "Correcta"}
 
 _cloud_client = None
 _cloud_error = ""
@@ -191,7 +200,9 @@ def _firestore():
 
 
 def _doc_id(file, row):
-    if file == FILE_CLASSES:
+    if file == FILE_CUSTOM_QUESTIONS:
+        raw = f"pregunta|{row.get('Id', '')}"
+    elif file == FILE_CLASSES:
         raw = f"clase|{normalize_class(row.get('Clase'))}"
     elif file == FILE_DRAGONS:
         raw = f"{normalize_class(row.get('Clase'))}|{normalize_alias(row.get('Propietario'))}"
@@ -402,3 +413,62 @@ def update_student_fields(df_dragones, alias, clase, **fields):
         df_dragones.loc[mask, "UltimaActividad"] = now_iso()
         save_data(df_dragones, FILE_DRAGONS)
     return df_dragones
+
+
+# --- Preguntas propias del profesor (sin tocar código) ---
+
+def custom_questions(df_custom, curso=None, unidad=None, only_active=True):
+    """Preguntas del profesor como dicts con el formato de las misiones."""
+    result = []
+    if df_custom is None or df_custom.empty:
+        return result
+    for _, row in df_custom.iterrows():
+        if only_active and str(row.get("Activa", "True")).lower() not in (
+                "true", "1", "sí", "si"):
+            continue
+        if curso and str(row.get("Curso", "")) != curso:
+            continue
+        if unidad and str(row.get("Unidad", "")) != unidad:
+            continue
+        result.append({
+            "id": str(row["Id"]),
+            "title": str(row.get("Titulo") or "Question du professeur"),
+            "question": str(row.get("Pregunta", "")),
+            "options": [str(row.get(f"Opcion{i}", "")) for i in range(1, 5)],
+            "correct": int(row.get("Correcta") or 0),
+            "xp": int(row.get("XP") or 20),
+            "area": str(row.get("Area") or "vocabulaire"),
+            "explanation": str(row.get("Explicacion") or ""),
+            "course": str(row.get("Curso", "")),
+            "unit": str(row.get("Unidad", "")),
+            "custom": True,
+        })
+    return result
+
+
+def add_custom_question(df_custom, curso, unidad, area, titulo, pregunta,
+                        opciones, correcta, explicacion, xp=20):
+    """Añade una pregunta del profesor y guarda. Devuelve (tabla, id)."""
+    stamp = now_iso()
+    qid = "prof-" + hashlib.sha256(
+        f"{stamp}|{pregunta}".encode("utf-8")).hexdigest()[:10]
+    row = {
+        "Id": qid, "Curso": curso, "Unidad": unidad, "Area": area,
+        "Titulo": titulo, "Pregunta": pregunta,
+        "Opcion1": opciones[0], "Opcion2": opciones[1],
+        "Opcion3": opciones[2], "Opcion4": opciones[3],
+        "Correcta": int(correcta), "Explicacion": explicacion,
+        "XP": str(int(xp)), "Activa": "True", "FechaAlta": stamp,
+    }
+    if df_custom is None or df_custom.empty:
+        df_custom = pd.DataFrame(columns=CUSTOM_QUESTION_COLUMNS)
+    df_custom = pd.concat([df_custom, pd.DataFrame([row])], ignore_index=True)
+    return save_data(df_custom, FILE_CUSTOM_QUESTIONS), qid
+
+
+def set_custom_question_active(df_custom, qid, active):
+    mask = df_custom["Id"].astype(str) == str(qid)
+    if mask.any():
+        df_custom.loc[mask, "Activa"] = str(bool(active))
+        return save_data(df_custom, FILE_CUSTOM_QUESTIONS)
+    return df_custom

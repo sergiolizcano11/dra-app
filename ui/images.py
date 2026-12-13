@@ -59,3 +59,16 @@ def get_local_img(path):
 def load_dragon_images():
     """Carga las quince imágenes del dragón en un diccionario."""
     return {key: get_local_img(path) for key, path in IMAGE_FILES.items()}
+
+
+from functools import lru_cache
+
+
+@lru_cache(maxsize=32)
+def dragon_image(key):
+    """Una sola imagen, leída una vez y cacheada.
+
+    Antes se incrustaban las quince en cada recarga; ahora solo viaja
+    la que se ve en pantalla, y la app carga mucho más ligera.
+    """
+    return get_local_img(IMAGE_FILES.get(key, FALLBACK_FILE))

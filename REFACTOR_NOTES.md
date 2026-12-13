@@ -188,3 +188,40 @@ y unidades independiente de la app de JJOO.
   módulos muertos retirados, tests en `tests/` y requirements con
   rangos. Compatibilidad con alumnos antiguos sin campos nuevos.
 - `main` sigue intacta; todo en `refactor/modular-dragon`.
+
+## Segunda ronda: escena viva y herramientas del profesor (13 dic 2026)
+
+Sergio pidió seguir pensando mejoras visuales y técnicas para
+sorprenderse al despertar, sin pedirle accesos.
+
+- **Escena viva**: la guarida es un hábitat con cielo, suelo y sol o
+  luna según la familia (lava, mar, bosque) y el momento del día en
+  hora de España (mañana, día, atardecer, noche con estrellas). El
+  dragón saluda en un bocadillo según los días sin venir, con hambre
+  de aprender sin castigar, y la evolución tiene ceremonia con
+  brillo y texto de celebración.
+- **Mapa del viaje**: nodos de las unidades del curso con medalla,
+  unidad actual y próximas, con progreso de misiones.
+- **Entrada y adopción visuales**: los tres huevos meciéndose en la
+  entrada y tarjetas de familia con su huevo y descripción al adoptar.
+- **Boutique con vista previa en vivo** de accesorios y colores antes
+  de comprar, y conjuntos completos con descuento.
+- **Diploma del dragón en PDF** descargable desde la guarida, con
+  alias, dragón, etapa, medallas y fecha, sin datos personales.
+- **Repaso espaciado con fechas**: los fallos vuelven en 1, 3 y 7
+  días; opciones barajadas de forma estable por alumno para no
+  memorizar la posición de la respuesta.
+- **Editor de preguntas del profesor**: añadir preguntas propias por
+  curso/unidad/área desde el panel, activar/desactivar, importar y
+  exportar CSV con plantilla; se guardan en la base de datos
+  (`preguntas_profesor_db.csv` / colección `dragon_custom_questions`)
+  y salen en las misiones de la clase sin tocar código.
+- **Analíticas con gráficos**: % de acierto por semana, mural
+  emocional agregado, alumnos inactivos más de 7 días y copia de
+  seguridad completa en JSON.
+- **Rendimiento**: ya no se incrustan las 15 imágenes en cada
+  recarga; cada escena lleva solo la suya, cacheada en el servidor.
+- **Accesibilidad**: tamaño de letra ajustable en la barra lateral,
+  foco visible y movimiento reducido respetado también en lo nuevo.
+- Tests ampliados a 15 y AppTest de todas las pantallas, incluido el
+  modo demostración, con datos antiguos sin campos nuevos.

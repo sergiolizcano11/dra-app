@@ -24,11 +24,13 @@ import streamlit as st
 from st_audiorec import st_audiorec
 
 from core.audio import speak_current, tts_audio_bytes
-from core.game import ganar_xp, get_dragon_visual, get_max_xp
+from core.diploma import diploma_pdf
+from core.game import egg_visual, ganar_xp, get_dragon_visual, get_max_xp
 from core.logic import (
-    AREAS, BOUTIQUE, COLORS, JOURNAL_XP, REVIEW_XP, area_strengths,
-    buy_color, buy_item, equip, equipped_items, failed_question_ids,
-    owned_items, unit_medals, update_streak, weekly_xp,
+    AREAS, BOUTIQUE, BOUTIQUE_SETS, COLORS, JOURNAL_XP, REVIEW_XP,
+    area_strengths, buy_color, buy_item, buy_set, dragon_mood, equip,
+    equipped_items, journey_nodes, owned_items, review_schedule,
+    set_price, shuffled_options, unit_medals, update_streak, weekly_xp,
 )
 from data.questions import (
     DEFAULT_COURSE, DEFAULT_UNIT, SECRET_CODE_XP, all_questions,
@@ -37,10 +39,12 @@ from data.questions import (
 from data.storage import (
     FILE_ANSWERS,
     FILE_CLASSES,
+    FILE_CUSTOM_QUESTIONS,
     FILE_DRAGONS,
     FILE_JOURNAL,
     class_config,
     completed_missions,
+    custom_questions,
     find_student,
     generate_personal_code,
     hash_personal_code,
@@ -55,7 +59,6 @@ from data.storage import (
     update_student_fields,
 )
 from data.translations import DEFAULT_LANG, LANGUAGES, get_texts
-from ui.images import load_dragon_images
 from ui.styles import apply_styles
 from ui.teacher import render_teacher_panel
 
@@ -72,9 +75,9 @@ if "lang" not in st.session_state:
     st.session_state.lang = DEFAULT_LANG
 t = get_texts(st.session_state.lang)
 
-# --- APARIENCIA E IMÁGENES ---
-dragon_images = load_dragon_images()
-apply_styles(dragon_images)
+# --- APARIENCIA ---
+# Solo se carga la imagen que se ve en cada pantalla, no las quince.
+apply_styles()
 
 # --- PROGRESO: CSV LOCAL Y FIRESTORE SI ESTÁ CONFIGURADO ---
 init_db()
@@ -82,6 +85,7 @@ df_dragones = load_data(FILE_DRAGONS)
 df_journal = load_data(FILE_JOURNAL)
 df_answers = load_data(FILE_ANSWERS)
 df_classes = load_data(FILE_CLASSES)
+df_custom = load_data(FILE_CUSTOM_QUESTIONS)
 
 # --- BARRA LATERAL: IDIOMA Y HERRAMIENTAS DE VOZ ---
 with st.sidebar:
@@ -90,6 +94,13 @@ with st.sidebar:
         st.session_state.lang = st.session_state.lang_select
         st.rerun()
 
+    font_size = st.radio("Taille du texte", ["Normal", "Grand"],
+                         horizontal=True, key="font_size")
+    if font_size == "Grand":
+        st.markdown("<style>.stApp { font-size: 1.16rem; }"
+                    ".stMarkdown p, label, .stRadio label p "
+                    "{ font-size: 1.16rem !important; }</style>",
+                    unsafe_allow_html=True)
     st.title(t["tools"])
     with st.expander(t["tts"]):
         text_to_speak = st.text_input("", "Allez!")
@@ -165,6 +176,19 @@ def my_answers():
     return df_answers[mask].to_dict("records")
 
 
+def merged_unit_questions(cfg):
+    """Preguntas de la unidad activa: banco del curso + las del profesor."""
+    return (unit_questions(cfg["Curso"], cfg["Unidad"])
+            + custom_questions(df_custom, cfg["Curso"], cfg["Unidad"]))
+
+
+def merged_bank():
+    bank = all_questions()
+    for question in custom_questions(df_custom):
+        bank[question["id"]] = question
+    return bank
+
+
 def enter_home(alias, clase_norm):
     """Entra en la guarida actualizando la racha de días."""
     student = find_student(df_dragones, alias, clase_norm)
@@ -186,6 +210,15 @@ def enter_home(alias, clase_norm):
 # --- LOGIN: ALIAS + CLASE + CÓDIGO PERSONAL ---
 if st.session_state["page"] == "login":
     st.markdown(f"<div class='hero-header'><h1>{t['title']}</h1><p>{t['welcome']}</p></div>", unsafe_allow_html=True)
+    st.markdown(
+        "<div class='egg-row'>"
+        + "".join(
+            f"<span class='egg' style=\"background-image:url('{egg_visual(el)}')\"></span>"
+            for el in ("feu", "eau", "plante")
+        )
+        + "</div>",
+        unsafe_allow_html=True,
+    )
     with st.form("login_form"):
         st.markdown("<h3 style='text-align:center;'>Entrez dans l'Académie</h3>", unsafe_allow_html=True)
         usuario = st.text_input("Alias (ex. A07, ton numéro de liste)", placeholder="A07")
@@ -248,7 +281,22 @@ elif st.session_state["page"] == "incubator":
         st.markdown(f"### 1. {t['name_label']}")
         nombre_dragon = st.text_input("Nom:", placeholder="Ex: Ignis, Aqualis...")
         st.markdown(f"### 2. {t['elem_label']}")
-        elemento = st.radio("", ["🔥 Feu (Fuego)", "💧 Eau (Agua)", "🌿 Plante (Planta)"], horizontal=True)
+        families = [
+            ("🔥 Feu (Fuego)", "feu", "Lava, brasas y alas de llama"),
+            ("💧 Eau (Agua)", "eau", "Olas, burbujas y perlas del mar"),
+            ("🌿 Plante (Planta)", "plante", "Hojas, ramas y flores del bosque"),
+        ]
+        cols = st.columns(3)
+        for col, (label, key, desc) in zip(cols, families):
+            with col:
+                st.markdown(
+                    f"<div class='family-card'>"
+                    f"<div class='egg' style=\"background-image:url('{egg_visual(key)}')\"></div>"
+                    f"<div class='name'>{label}</div>"
+                    f"<div class='desc'>{desc}</div></div>",
+                    unsafe_allow_html=True,
+                )
+        elemento = st.radio("", [f[0] for f in families], horizontal=True)
         if st.form_submit_button("Adopter l'Œuf"):
             if nombre_dragon:
                 alias = st.session_state["current_user"]
@@ -305,10 +353,12 @@ elif st.session_state["page"] == "home":
     # se anima: solo se recuerda la etapa actual.
     stage_key = f"last_stage_{st.session_state['current_user']}"
     previous_stage = st.session_state.get(stage_key)
-    if previous_stage and previous_stage != nombre_fase:
+    evolved = bool(previous_stage and previous_stage != nombre_fase)
+    if evolved:
         visual_html = visual_html.replace("dragon-stage", "dragon-stage dragon-evolve", 1)
         st.balloons()
     st.session_state[stage_key] = nombre_fase
+    _, greeting = dragon_mood(mi_dragon.get("UltimaActividad", ""))
 
     st.markdown("<div class='hero-header'><h1 style='font-size: 2rem;'>Le Repaire</h1></div>", unsafe_allow_html=True)
     pct = min((xp_actual / max_xp) * 100, 100)
@@ -341,6 +391,27 @@ elif st.session_state["page"] == "home":
             f"<span>{done}/{goal} XP</span></div>"
             f"<div class='area-bar'><div class='area-fill' style='width:{goal_pct}%'></div></div></div>"
         )
+    # Mapa del viaje por las unidades del curso de su clase.
+    nodes = journey_nodes(answers, units_for_course(cfg["Curso"]), cfg["Unidad"])
+    journey_parts = []
+    for i, node in enumerate(nodes):
+        if i:
+            journey_parts.append("<span class='journey-link'></span>")
+        icon = {"done": "🏅", "current": "🐉", "locked": "🔒"}[node["state"]]
+        journey_parts.append(
+            f"<div class='journey-node {node['state']}'>"
+            f"<div class='dot'>{icon}</div>"
+            f"<div class='label'>{node['title']}</div>"
+            f"<div class='progress'>{node['done']}/{node['total']} missions</div></div>"
+        )
+    journey_html = (
+        "<h3 style='text-align:center;'>🗺️ Ton voyage</h3>"
+        f"<div class='journey'>{''.join(journey_parts)}</div>"
+    )
+    ceremony_html = (
+        f"<div class='evolution-ceremony'>✨ Évolution ! {nombre_fase} ✨</div>"
+        if evolved else ""
+    )
     badges_html = (
         "<div class='tamagotchi-badges'>"
         f"<span>🔥 Série : {int(mi_dragon.get('Racha') or 0)} jour(s)</span>"
@@ -355,6 +426,8 @@ elif st.session_state["page"] == "home":
     <div class='solid-panel'>
         <h2 style='text-align:center;'>{mi_dragon['NombreDragon']}</h2>
         <p style='text-align:center;'><strong>Élément:</strong> {mi_dragon['Elemento']}</p>
+        {ceremony_html}
+        <div class='speech-bubble'>💬 {greeting}</div>
         {visual_html}
         <h3 style='text-align:center;'>Stade: {nombre_fase}</h3>
         <div class="xp-container">
@@ -366,9 +439,20 @@ elif st.session_state["page"] == "home":
         <h3 style='text-align:center;'>💪 Zones renforcées</h3>
         {areas_html}
         {goal_html}
+        {journey_html}
     </div>
     """,
         unsafe_allow_html=True,
+    )
+    st.download_button(
+        "🎓 Télécharger le diplôme de mon dragon (PDF)",
+        data=diploma_pdf(
+            st.session_state["current_user"], mi_dragon["NombreDragon"],
+            nombre_fase, len(medals), xp_actual,
+            datetime.now().strftime("%d/%m/%Y"),
+        ),
+        file_name=f"diplome-{mi_dragon['NombreDragon']}.pdf",
+        mime="application/pdf",
     )
 
 # --- EL GREMIO: UNIDAD ACTIVA DE LA CLASE + REPASO DE FALLOS ---
@@ -420,13 +504,19 @@ elif st.session_state["page"] == "missions":
             if m_id in st.session_state["answered_missions"]:
                 st.info("✅ Mission déjà réussie ! Ton dragon a bien mangé.")
                 return
-            selected = st.radio("Options :", mission["options"],
+            # Opciones barajadas: la correcta no vive siempre en el
+            # mismo sitio, así no se memoriza la posición.
+            options, correct_index = shuffled_options(
+                mission,
+                f"{st.session_state['current_user']}|{st.session_state['current_class']}",
+            )
+            selected = st.radio("Options :", options,
                                 key=f"radio_{key_prefix}_{m_id}", index=None)
             if st.button("Valider la réponse", key=f"btn_{key_prefix}_{m_id}"):
                 if selected is None:
                     st.warning("Sélectionne une option avant de valider.")
                     return
-                correct = mission["options"].index(selected) == mission["correct"]
+                correct = options.index(selected) == correct_index
                 xp = xp_value if correct else 0
                 df_answers = register_answer(
                     df_answers, st.session_state["current_user"],
@@ -449,17 +539,22 @@ elif st.session_state["page"] == "missions":
                             "cette zone de ton dragon.")
                 st.rerun()
 
-    for mission in unit_questions(cfg["Curso"], cfg["Unidad"]):
+    for mission in merged_unit_questions(cfg):
         render_mission(mission, mission.get("xp", 20), "unit")
 
-    # Repaso espaciado: lo fallado vuelve con XP de repaso.
-    review_ids = failed_question_ids(my_answers())
-    bank = all_questions()
-    review = [bank[qid] for qid in review_ids if qid in bank]
+    # Repaso espaciado con fechas: los fallos vuelven en 1, 3 y 7 días.
+    due_ids, upcoming_ids = review_schedule(my_answers())
+    bank = merged_bank()
+    review = [bank[qid] for qid in due_ids if qid in bank]
     if review:
-        st.markdown("### 🔁 Révision : renforce tes zones faibles")
+        st.markdown("### 🔁 Révision du jour : renforce tes zones faibles")
+        st.caption("Ces questions reviennent au bon moment pour que tu "
+                   "les retiennes pour de bon.")
         for mission in review:
             render_mission(mission, REVIEW_XP, "review")
+    elif upcoming_ids:
+        st.info("🔁 Ta prochaine révision arrive bientôt. "
+                "Ton dragon digère ce qu'il a appris.")
 
 # --- LA BOUTIQUE: ESCAMAS, ACCESORIOS Y COLORES ---
 elif st.session_state["page"] == "boutique":
@@ -477,15 +572,31 @@ elif st.session_state["page"] == "boutique":
     scales = int(mi_dragon.get("Escamas") or 0)
     owned = owned_items(mi_dragon.get("Accesorios", "[]"))
     equipped = equipped_items(mi_dragon.get("Equipado", "{}"))
+    # Vista previa en vivo: probar antes de comprar, sin guardar nada.
+    preview_item = st.session_state.get("boutique_preview_item")
+    preview_color = st.session_state.get("boutique_preview_color")
+    preview_equipped = None
+    if preview_item:
+        preview_equipped = dict(equipped)
+        item = next((i for i in BOUTIQUE if i["id"] == preview_item), None)
+        if item:
+            preview_equipped[item["slot"]] = preview_item
     visual_html, _ = get_dragon_visual(
         int(mi_dragon["XP"]), mi_dragon["Elemento"],
         mi_dragon.get("Equipado", "{}"), mi_dragon.get("Color", "naturel"),
+        preview_equipado=preview_equipped, preview_color=preview_color,
     )
     st.markdown(
         f"<div class='solid-panel'>{visual_html}"
         f"<p style='text-align:center;'><strong>🐚 {scales} écailles</strong></p></div>",
         unsafe_allow_html=True,
     )
+    if preview_item or preview_color:
+        st.info("👀 Aperçu en direct : rien n'est acheté ni gardé.")
+        if st.button("Retirer l'aperçu"):
+            st.session_state.pop("boutique_preview_item", None)
+            st.session_state.pop("boutique_preview_color", None)
+            st.rerun()
 
     def save_boutique(new_scales, new_owned, new_equipped=None, new_color=None):
         fields = {"Escamas": new_scales, "Accesorios": json.dumps(new_owned)}
@@ -513,14 +624,19 @@ elif st.session_state["page"] == "boutique":
                          else "Porter")
                 if st.button(label, key=f"equip_{item['id']}"):
                     save_boutique(scales, owned, equip(equipped, item["id"]))
-            elif st.button(f"Acheter · {item['price']} 🐚",
-                           key=f"buy_{item['id']}", disabled=scales < item["price"]):
-                ok, new_scales, new_owned, msg = buy_item(scales, owned, item["id"])
-                if ok:
-                    save_boutique(new_scales, new_owned,
-                                  equip(equipped, item["id"]))
-                else:
-                    st.warning(msg)
+            else:
+                if st.button("👀 Essayer", key=f"preview_{item['id']}"):
+                    st.session_state["boutique_preview_item"] = item["id"]
+                    st.rerun()
+                if st.button(f"Acheter · {item['price']} 🐚",
+                             key=f"buy_{item['id']}", disabled=scales < item["price"]):
+                    ok, new_scales, new_owned, msg = buy_item(scales, owned, item["id"])
+                    if ok:
+                        st.session_state.pop("boutique_preview_item", None)
+                        save_boutique(new_scales, new_owned,
+                                      equip(equipped, item["id"]))
+                    else:
+                        st.warning(msg)
 
     st.markdown("### Couleurs")
     cols = st.columns(2)
@@ -534,6 +650,9 @@ elif st.session_state["page"] == "boutique":
                 f"<div class='price'>"+("Actuelle" if current else "🐚 "+str(color["price"])+" écailles")+"</div></div>",
                 unsafe_allow_html=True,
             )
+            if not current and st.button("👀 Essayer", key=f"preview_color_{color['id']}"):
+                st.session_state["boutique_preview_color"] = color["id"]
+                st.rerun()
             if not current and st.button(
                 "Appliquer" if owned_color else f"Acheter · {color['price']} 🐚",
                 key=f"color_{color['id']}",
@@ -542,6 +661,32 @@ elif st.session_state["page"] == "boutique":
                 ok, new_scales, new_owned, msg = buy_color(scales, owned, color["id"])
                 if ok:
                     save_boutique(new_scales, new_owned, new_color=color["id"])
+                else:
+                    st.warning(msg)
+
+    st.markdown("### Tenues complètes (moins cher en ensemble)")
+    cols = st.columns(3)
+    for i, outfit in enumerate(BOUTIQUE_SETS):
+        with cols[i % 3]:
+            price = set_price(outfit["id"], owned)
+            names = ", ".join(
+                next(item["name"] for item in BOUTIQUE if item["id"] == item_id)
+                for item_id in outfit["items"]
+            )
+            st.markdown(
+                f"<div class='solid-panel boutique-item'>"
+                f"<div class='emoji'>{outfit['emoji']}</div>"
+                f"<div class='name'>{outfit['name']}</div>"
+                f"<div class='price'>{names}</div>"
+                f"<div class='price'>🐚 {price} écailles</div></div>",
+                unsafe_allow_html=True,
+            )
+            if st.button("Porter la tenue" if price == 0 else f"Acheter · {price} 🐚",
+                         key=f"set_{outfit['id']}", disabled=scales < price):
+                ok, new_scales, new_owned, new_equipped, msg = buy_set(
+                    scales, owned, equipped, outfit["id"])
+                if ok:
+                    save_boutique(new_scales, new_owned, new_equipped)
                 else:
                     st.warning(msg)
 
@@ -608,7 +753,7 @@ elif st.session_state["page"] == "journal":
 # --- PANEL DEL PROFESOR ---
 elif st.session_state["page"] == "teacher":
     if st.session_state.get("teacher_authenticated"):
-        render_teacher_panel(df_dragones, df_answers, df_journal, df_classes)
+        render_teacher_panel(df_dragones, df_answers, df_journal, df_classes, df_custom)
         if st.button("Retour à l'Académie"):
             nav("login")
     else:

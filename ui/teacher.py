@@ -12,12 +12,17 @@ import json
 import pandas as pd
 import streamlit as st
 
-from core.logic import AREAS, area_strengths, stage_for_xp
+from core.logic import AREAS, area_strengths, stage_for_xp, weekly_accuracy
 from data.questions import COURSES, course_labels, units_for_course
 from data.storage import (
+    CUSTOM_QUESTION_COLUMNS,
+    FILE_CUSTOM_QUESTIONS,
     FILE_DRAGONS,
+    add_custom_question,
     class_config,
     cloud_status,
+    custom_questions,
+    set_custom_question_active,
     generate_personal_code,
     hash_personal_code,
     normalize_class,
@@ -138,7 +143,7 @@ def _demo_data():
     return dragons, answers, journal, classes
 
 
-def render_teacher_panel(df_dragones, df_answers, df_journal, df_classes=None):
+def render_teacher_panel(df_dragones, df_answers, df_journal, df_classes=None, df_custom=None):
     demo = bool(st.session_state.get("teacher_demo"))
     if demo:
         df_dragones, df_answers, df_journal, df_classes = _demo_data()
@@ -165,6 +170,8 @@ def render_teacher_panel(df_dragones, df_answers, df_journal, df_classes=None):
         st.info("💾 Guardado local (CSV). Para conservar el progreso entre "
                 "sesiones hay que conectar Firebase (ver docs/GUARDADO_Y_PROFESOR.md).")
 
+    if df_custom is None:
+        df_custom = pd.DataFrame(columns=CUSTOM_QUESTION_COLUMNS)
     if df_classes is None:
         df_classes = pd.DataFrame(columns=[
             "Clase", "Curso", "Unidad", "ObjetivoSemanal", "Archivada",
@@ -212,6 +219,95 @@ def render_teacher_panel(df_dragones, df_answers, df_journal, df_classes=None):
         st.success(f"Clase {clase_norm}: {labels[curso]}, unidad activa guardada.")
         st.rerun()
 
+
+    # --- Editor de preguntas propias, sin tocar código ---
+    st.markdown("### Mis preguntas (editor)")
+    st.caption("Añade preguntas de tu libro por curso y unidad: aparecen "
+               "en las misiones de la clase junto a las del banco. "
+               "También puedes importar un CSV con las columnas de la "
+               "plantilla y exportar las tuyas.")
+    with st.form("custom_question_form"):
+        q_curso = st.selectbox("Curso", course_keys,
+                               format_func=lambda k: labels[k],
+                               key="custom_course")
+        q_units = units_for_course(q_curso)
+        q_unidad = st.selectbox(
+            "Unidad", [u["id"] for u in q_units],
+            format_func=lambda uid: next(u["title"] for u in q_units
+                                         if u["id"] == uid),
+            key="custom_unit")
+        q_area = st.selectbox("Área", list(AREAS.keys()),
+                              format_func=lambda a: AREAS[a], key="custom_area")
+        q_titulo = st.text_input("Título corto", placeholder="Ex. Le passé composé")
+        q_pregunta = st.text_area("Pregunta (en francés)")
+        q_opciones = [st.text_input(f"Opción {i + 1}", key=f"custom_opt_{i}")
+                      for i in range(4)]
+        q_correcta = st.radio("Respuesta correcta", [0, 1, 2, 3],
+                              format_func=lambda i: f"Opción {i + 1}",
+                              horizontal=True)
+        q_explicacion = st.text_area("Explicación al fallar (en francés)")
+        if st.form_submit_button("Añadir pregunta", disabled=demo):
+            if q_pregunta.strip() and all(o.strip() for o in q_opciones):
+                add_custom_question(df_custom, q_curso, q_unidad, q_area,
+                                    q_titulo.strip() or "Question du professeur",
+                                    q_pregunta.strip(),
+                                    [o.strip() for o in q_opciones],
+                                    int(q_correcta), q_explicacion.strip())
+                st.success("Pregunta añadida: ya sale en las misiones.")
+                st.rerun()
+            else:
+                st.error("Falta la pregunta o alguna opción.")
+
+    mine = custom_questions(df_custom, only_active=False)
+    if mine:
+        st.markdown("#### Preguntas guardadas")
+        active_ids = {q["id"] for q in custom_questions(df_custom)}
+        for question in mine:
+            cols = st.columns([5, 1])
+            with cols[0]:
+                state = "activa" if question["id"] in active_ids else "desactivada"
+                st.markdown(
+                    f"**{question['title']}** · {labels.get(question['course'], question['course'])} "
+                    f"· {AREAS.get(question['area'], question['area'])} · {state}<br>"
+                    f"<small>{question['question']}</small>",
+                    unsafe_allow_html=True,
+                )
+            with cols[1]:
+                label = "Desactivar" if question["id"] in active_ids else "Activar"
+                if st.button(label, key=f"toggle_{question['id']}", disabled=demo):
+                    set_custom_question_active(
+                        df_custom, question["id"],
+                        question["id"] not in active_ids)
+                    st.rerun()
+    template = pd.DataFrame(columns=CUSTOM_QUESTION_COLUMNS)
+    st.download_button(
+        "Descargar plantilla CSV de preguntas",
+        data=template.to_csv(index=False).encode("utf-8"),
+        file_name="plantilla_preguntas_dragon.csv", mime="text/csv",
+    )
+    st.download_button(
+        "Exportar mis preguntas (CSV)",
+        data=df_custom.to_csv(index=False).encode("utf-8"),
+        file_name="mis_preguntas_dragon.csv", mime="text/csv",
+    )
+    uploaded = st.file_uploader("Importar preguntas (CSV)", type=["csv"],
+                                key="custom_import")
+    if uploaded is not None and st.button("Importar el CSV", disabled=demo):
+        try:
+            imported = pd.read_csv(uploaded, dtype=str, keep_default_na=False)
+            missing = [c for c in CUSTOM_QUESTION_COLUMNS
+                       if c not in imported.columns]
+            if missing:
+                st.error(f"DR-E04 · Faltan columnas: {', '.join(missing)}")
+            else:
+                merged = pd.concat([df_custom, imported], ignore_index=True)
+                merged = merged.drop_duplicates(subset=["Id"], keep="last")
+                save_data(merged, FILE_CUSTOM_QUESTIONS)
+                st.success(f"Importadas: {len(imported)} preguntas.")
+                st.rerun()
+        except Exception:
+            st.error("DR-E04 · No se pudo leer el CSV. Revisa el formato.")
+
     if df_dragones.empty:
         st.info("Todavía no hay alumnos registrados.")
         return
@@ -258,6 +354,41 @@ def render_teacher_panel(df_dragones, df_answers, df_journal, df_classes=None):
                 f"<div class='area-bar'><div class='area-fill' style='width:{stats['pct']}%'></div></div></div>",
                 unsafe_allow_html=True,
             )
+
+
+    # --- Analíticas con gráficos ---
+    st.markdown("### Analíticas de la clase")
+    weekly = weekly_accuracy(view_answers.to_dict("records")) \
+        if not view_answers.empty else []
+    if weekly:
+        st.markdown("#### % de acierto por semana")
+        st.bar_chart(pd.DataFrame(weekly).set_index("semana")[["pct"]])
+    if not view_journal.empty and "Emocion" in view_journal.columns:
+        emotions = view_journal["Emocion"].astype(str).value_counts()
+        emotions = emotions[emotions.index != ""]
+        if not emotions.empty:
+            st.markdown("#### Mural emocional agregado")
+            st.bar_chart(emotions)
+    # Alumnado inactivo: más de 7 días sin actividad registrada.
+    from datetime import date as _date
+    inactive = []
+    for _, dragon in view_dragons.iterrows():
+        last = str(dragon.get("UltimaActividad", ""))[:10]
+        try:
+            days = (_date.today() - _date.fromisoformat(last)).days
+        except ValueError:
+            days = None
+        if days is None or days > 7:
+            inactive.append({
+                "Alias": dragon["Propietario"], "Clase": dragon["Clase"],
+                "Última actividad": last or "sin registro",
+                "Días": days if days is not None else "—",
+            })
+    if inactive:
+        st.markdown("#### Alumnos inactivos (más de 7 días)")
+        st.caption("Para echarles una mano en clase, no para sancionar.")
+        st.dataframe(pd.DataFrame(inactive), use_container_width=True,
+                     hide_index=True)
 
     st.markdown("### Detalle de un alumno")
     alias = st.selectbox("Alias", sorted(df_students["Alias"].astype(str).unique().tolist()),
@@ -339,6 +470,22 @@ def render_teacher_panel(df_dragones, df_answers, df_journal, df_classes=None):
                           cfg["ObjetivoSemanal"], archivada=True)
         st.success(f"Clase {clase} archivada.")
         st.rerun()
+
+    st.markdown("### Copia de seguridad completa")
+    st.caption("Todas las tablas en un JSON, por si hay que restaurar "
+               "o cambiar de cuenta.")
+    backup = {
+        "dragones": df_dragones.to_dict("records"),
+        "respuestas": df_answers.to_dict("records"),
+        "mural": df_journal.to_dict("records"),
+        "clases": df_classes.to_dict("records"),
+        "preguntas_profesor": df_custom.to_dict("records"),
+    }
+    st.download_button(
+        "Descargar copia completa (JSON)",
+        data=json.dumps(backup, ensure_ascii=False, indent=1, default=str).encode("utf-8"),
+        file_name="copia_seguridad_dragon.json", mime="application/json",
+    )
 
     st.markdown("### Descargar para evaluar")
     st.download_button(

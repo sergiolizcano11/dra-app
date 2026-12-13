@@ -106,3 +106,14 @@ El panel ofrece, por clase o todas:
 - Las escamas de la boutique, la racha, el mural y las áreas
   fortalecidas se guardan con el alumno y sus respuestas, en las
   mismas tablas y colecciones de siempre más `dragon_classes`.
+
+## Preguntas propias y copia de seguridad
+
+Desde el panel, en **Mis preguntas (editor)**, el profesor añade
+preguntas por curso, unidad y área sin tocar código; puede
+activarlas o desactivarlas, descargar la plantilla CSV, exportar las
+suyas e importar un CSV con las mismas columnas. Se guardan en la
+tabla `preguntas_profesor_db.csv` y, con Firebase, en la colección
+`dragon_custom_questions`, con las mismas reglas de acceso solo
+desde el servidor. En **Copia de seguridad completa** se descargan
+todas las tablas en un JSON para restaurar o cambiar de cuenta.

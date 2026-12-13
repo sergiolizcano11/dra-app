@@ -199,3 +199,191 @@ def equip(equipped, item_id):
 def color_hue(color_id):
     color = next((c for c in COLORS if c["id"] == color_id), None)
     return color["hue"] if color else 0
+
+
+# --- Segunda ronda: escena viva, repaso espaciado y viaje ---
+
+import hashlib as _hashlib
+import random as _random
+from datetime import datetime as _datetime
+
+
+def time_of_day(hour):
+    """Momento del día para el hábitat: matin, jour, crepuscule o nuit."""
+    hour = int(hour) % 24
+    if 6 <= hour < 10:
+        return "matin"
+    if 10 <= hour < 18:
+        return "jour"
+    if 18 <= hour < 22:
+        return "crepuscule"
+    return "nuit"
+
+
+def dragon_mood(last_activity_iso, today=None):
+    """Saludo del dragón según los días sin venir, sin castigar.
+
+    Devuelve (clave, mensaje en francés). Nunca resta XP ni racha de
+    forma punitiva: si lleva días sin venir, dice que tiene hambre de
+    aprender, no que esté enfadado.
+    """
+    today = today or date.today()
+    try:
+        last = _datetime.fromisoformat(
+            str(last_activity_iso).replace("Z", "+00:00")
+        ).date()
+    except Exception:
+        return "bonjour", "Bonjour ! Prêt à nourrir ton dragon ?"
+    days = (today - last).days
+    if days <= 0:
+        return "content", "Te revoilà ! Ton dragon est content de te voir."
+    if days == 1:
+        return "bonjour", "Bonjour ! Ton dragon t'attendait pour déjeuner de français."
+    if days <= 3:
+        return "faim", "Ton dragon a un petit creux : une mission et il sera ravi !"
+    return "faim", "Ton dragon rêvait de toi ! Nourris-le avec une mission, sans pression."
+
+
+def review_schedule(answers, today=None):
+    """Repaso espaciado: los fallos vuelven en 1, 3 y 7 días.
+
+    Devuelve (debidas, próximas) como listas de ids. Una pregunta
+    fallada una vez vuelve al día siguiente; si se vuelve a fallar,
+    a los 3 días; a la tercera, a los 7. Al superarla sale del ciclo.
+    Las respuestas antiguas sin fecha se consideran debidas ya.
+    """
+    today = today or date.today()
+    state = {}
+    for row in answers or []:
+        qid = str(row.get("MisionId", ""))
+        if not qid or qid == "secret_code":
+            continue
+        correct = str(row.get("Correcta", "")).lower() in ("true", "1", "sí", "si")
+        try:
+            day = date.fromisoformat(str(row.get("FechaISO", ""))[:10])
+        except ValueError:
+            day = None
+        entry = state.setdefault(qid, {"fails": 0, "last_fail": None,
+                                       "passed": False})
+        if correct:
+            entry["passed"] = True
+        else:
+            entry["fails"] += 1
+            entry["last_fail"] = day
+            entry["passed"] = False
+    due, upcoming = [], []
+    for qid, entry in state.items():
+        if entry["passed"] or not entry["fails"]:
+            continue
+        wait = (1, 3, 7)[min(entry["fails"], 3) - 1]
+        if entry["last_fail"] is None or \
+                (today - entry["last_fail"]).days >= wait:
+            due.append(qid)
+        else:
+            upcoming.append(qid)
+    return due, upcoming
+
+
+def shuffled_options(question, seed_text):
+    """Opciones barajadas de forma estable para alumno+pregunta.
+
+    Así la respuesta correcta no está siempre en la misma posición y
+    no se memoriza el sitio, pero al recargar no cambia de sitio.
+    Devuelve (opciones, índice correcto tras barajar).
+    """
+    options = list(question["options"])
+    seed = int(_hashlib.sha256(
+        f"{seed_text}|{question['id']}".encode("utf-8")
+    ).hexdigest()[:12], 16)
+    order = list(range(len(options)))
+    _random.Random(seed).shuffle(order)
+    shuffled = [options[i] for i in order]
+    return shuffled, order.index(int(question["correct"]))
+
+
+def journey_nodes(answers, units, active_unit_id):
+    """Mapa del viaje: cada unidad completada, actual o por venir."""
+    medals = set(unit_medals(answers, units))
+    nodes = []
+    for unit in units or []:
+        if unit["id"] in medals:
+            state = "done"
+        elif unit["id"] == active_unit_id:
+            state = "current"
+        else:
+            state = "locked"
+        qids = [q["id"] for q in unit.get("questions", [])]
+        passed = {
+            str(row.get("MisionId", ""))
+            for row in answers or []
+            if str(row.get("Correcta", "")).lower() in ("true", "1", "sí", "si")
+        }
+        nodes.append({
+            "id": unit["id"], "title": unit["title"], "state": state,
+            "done": sum(1 for qid in qids if qid in passed),
+            "total": len(qids),
+        })
+    return nodes
+
+
+# Conjuntos de la boutique: comprar el conjunto sale más barato que
+# las piezas sueltas y se equipa de una vez.
+BOUTIQUE_SETS = [
+    {"id": "sorcier", "name": "Tenue de sorcier", "emoji": "🧙",
+     "items": ["chapeau", "lunettes"], "discount": 20},
+    {"id": "royal", "name": "Tenue royale", "emoji": "👑",
+     "items": ["couronne", "medaille"], "discount": 40},
+    {"id": "printemps", "name": "Tenue de printemps", "emoji": "🌸",
+     "items": ["fleur", "noeud", "echarpe"], "discount": 30},
+]
+
+
+def set_price(set_id, owned):
+    """Precio del conjunto contando solo lo que falta por comprar."""
+    outfit = next((s for s in BOUTIQUE_SETS if s["id"] == set_id), None)
+    if outfit is None:
+        return None
+    missing = [i for i in outfit["items"] if i not in (owned or [])]
+    if not missing:
+        return 0
+    total = sum(item["price"] for item in BOUTIQUE if item["id"] in missing)
+    return max(10, total - outfit["discount"])
+
+
+def buy_set(scales, owned, equipped, set_id):
+    """Compra y equipa un conjunto. Devuelve (ok, escamas, owned, equipado, msg)."""
+    outfit = next((s for s in BOUTIQUE_SETS if s["id"] == set_id), None)
+    if outfit is None:
+        return False, scales, owned, equipped, "Tenue introuvable."
+    price = set_price(set_id, owned)
+    if int(scales or 0) < price:
+        return False, scales, owned, equipped, "Pas assez d'écailles."
+    new_owned = list(owned or [])
+    new_equipped = dict(equipped or {})
+    for item_id in outfit["items"]:
+        if item_id not in new_owned:
+            new_owned.append(item_id)
+        item = next(i for i in BOUTIQUE if i["id"] == item_id)
+        new_equipped[item["slot"]] = item_id
+    return True, int(scales) - price, new_owned, new_equipped, "Tenue portée !"
+
+
+def weekly_accuracy(answers):
+    """Aciertos por semana ISO para el gráfico del profesor."""
+    weeks = {}
+    for row in answers or []:
+        try:
+            day = date.fromisoformat(str(row.get("FechaISO", ""))[:10])
+        except ValueError:
+            continue
+        monday = day - timedelta(days=day.weekday())
+        stats = weeks.setdefault(monday.isoformat(),
+                                 {"attempts": 0, "correct": 0})
+        stats["attempts"] += 1
+        if str(row.get("Correcta", "")).lower() in ("true", "1", "sí", "si"):
+            stats["correct"] += 1
+    return [
+        {"semana": week, "intentos": s["attempts"],
+         "pct": round(100 * s["correct"] / s["attempts"]) if s["attempts"] else 0}
+        for week, s in sorted(weeks.items())
+    ]
