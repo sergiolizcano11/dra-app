@@ -126,3 +126,35 @@ la misma que en `main`.
 - La escena ya no tiene fondo blanco, borde ni marco: solo el dragón
   con sombra suave en el suelo, resplandor de su elemento y tamaño
   reducido (275 px máximo).
+
+## Mejoras propuestas, sin aplicar (13 de diciembre de 2026)
+
+Ordenadas por impacto para clase y tribunal:
+
+1. **Contenido por cursos y unidades**: hoy hay 10 misiones sueltas de
+   temas mezclados. Pasar a bancos por curso (1º-4º ESO, Bachillerato)
+   y unidad del libro, con nivel, competencia y explicación; el
+   profesor activa qué unidad ve cada clase.
+2. **Economía de XP alcanzable**: 10 misiones x 20 XP + código secreto
+   no llegan ni a joven de forma sostenida y el legendario (1000 XP)
+   es inalcanzable. Sesiones de 5 preguntas, repaso espaciado de
+   fallos y misiones semanales para que la evolución dure el curso.
+3. **Boutique con escamas** separadas del XP, como en la versión aula:
+   personalizar sin frenar la evolución.
+4. **Mural diario** de cómo se sienten y qué han aprendido, visible
+   para el profesor por clase y fecha.
+5. **Panel del profesor completo**: crear/activar misiones sin tocar
+   código, restablecer el código personal de un alumno, archivar o
+   reiniciar una clase con copia previa y modo demostración para el
+   tribunal dentro de la zona del profesor.
+6. **Motivación sin ranking público**: rachas, medallas por unidad y
+   objetivo semanal de clase; evitar clasificaciones entre menores.
+7. **Robustez**: guardar por alumno en Firestore en vez de sincronizar
+   tablas enteras (dos alumnos a la vez pueden pisarse), retirar el
+   código secreto del repositorio a Secrets, borrar módulos muertos
+   (`data/database.py`, `core/state_manager.py`, `ui/components.py`),
+   tests automáticos y versiones fijadas en requirements.
+8. **Accesibilidad y móvil**: contraste, botones grandes, textos
+   completos en francés/español/inglés sin frases sueltas en código y
+   voz de preguntas dentro de cada misión, no escondida en la barra
+   lateral.
