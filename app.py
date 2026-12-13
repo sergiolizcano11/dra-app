@@ -241,31 +241,29 @@ elif st.session_state["page"] == "home":
     st.session_state[stage_key] = nombre_fase
 
     st.markdown("<div class='hero-header'><h1 style='font-size: 2rem;'>Le Repaire</h1></div>", unsafe_allow_html=True)
-    st.markdown("<div class='solid-panel'>", unsafe_allow_html=True)
-    st.markdown(f"<h2 style='text-align:center;'>{mi_dragon['NombreDragon']}</h2>", unsafe_allow_html=True)
-    st.markdown(f"<p style='text-align:center;'><strong>Élément:</strong> {mi_dragon['Elemento']}</p>", unsafe_allow_html=True)
-
-    st.markdown(f"{visual_html}", unsafe_allow_html=True)
-    st.markdown(f"<h3 style='text-align:center;'>Stade: {nombre_fase}</h3>", unsafe_allow_html=True)
-
     pct = min((xp_actual / max_xp) * 100, 100)
+    next_stage = (
+        f"Prochaine évolution : encore {max_xp - xp_actual} XP"
+        if xp_actual < 1000 else "Stade légendaire atteint ✨"
+    )
+    # Un solo bloque HTML: si se abre y se cierra el panel en llamadas
+    # separadas, Streamlit deja un recuadro vacío y el contenido fuera.
     st.markdown(
         f"""
-    <div class="xp-container">
-        <div class="xp-fill" style="width: {pct}%;"></div>
-        <div class="xp-text">{xp_actual} / {max_xp} XP</div>
+    <div class='solid-panel'>
+        <h2 style='text-align:center;'>{mi_dragon['NombreDragon']}</h2>
+        <p style='text-align:center;'><strong>Élément:</strong> {mi_dragon['Elemento']}</p>
+        {visual_html}
+        <h3 style='text-align:center;'>Stade: {nombre_fase}</h3>
+        <div class="xp-container">
+            <div class="xp-fill" style="width: {pct}%;"></div>
+            <div class="xp-text">{xp_actual} / {max_xp} XP</div>
+        </div>
+        <p class='next-stage'>{next_stage}</p>
     </div>
     """,
         unsafe_allow_html=True,
     )
-    if xp_actual < 1000:
-        st.markdown(
-            f"<p class='next-stage'>Prochaine évolution : encore {max_xp - xp_actual} XP</p>",
-            unsafe_allow_html=True,
-        )
-    else:
-        st.markdown("<p class='next-stage'>Stade légendaire atteint ✨</p>", unsafe_allow_html=True)
-    st.markdown("</div>", unsafe_allow_html=True)
 
 # --- EL GREMIO (CON FEEDBACK EDUCATIVO, EXPLICACIÓN Y 20 XP) ---
 elif st.session_state["page"] == "missions":
