@@ -67,3 +67,26 @@ Verificado en local antes de subir: todos los archivos `.py` compilan
 se ejecuta, que las 10 misiones son válidas, que el CSV guarda y carga
 bien y que la evolución huevo → bebé → joven → adulto → legendario es
 la misma que en `main`.
+
+## Actualización visual e imágenes completas (13 de diciembre de 2026)
+
+- Las cinco etapas tienen imagen real para las tres familias:
+  huevo, bebé, joven, adulto y legendario de fuego, agua y planta.
+  Ya no se usan emoticonos para joven, adulto ni legendario.
+- Las nueve ilustraciones nuevas (`joven_*.svg`, `adulto_*.svg` y
+  `legendario_*.svg`) siguen el estilo de los bebés originales y
+  diferencian cada familia en algo más que el color: lava y brasas
+  en fuego; olas, burbujas, coral y perlas en agua; hojas, ramas y
+  flores en planta. Llevan la imagen optimizada incrustada en el SVG
+  para que Streamlit las cargue sin enlaces externos.
+- Fondo nuevo de hábitat al atardecer (degradado azul-violeta,
+  estrellas y montañas con CSS), tarjetas tipo guarida claras con
+  borde dorado y textos oscuros fuertes en tarjetas, campos,
+  opciones y barra lateral, también sin pulsar ni seleccionar.
+- El dragón se muestra más grande, adaptable al móvil, flotando
+  suavemente. Cuando la etapa cambia desde la última visita a la
+  guarida, se añade un brillo dorado de evolución y globos.
+- La guarida indica cuántos XP faltan para la siguiente evolución.
+- No cambian las misiones, los XP, las etapas, el guardado CSV ni
+  `main`: todo sigue en la rama `refactor/modular-dragon` para que
+  Sergio lo pruebe en Streamlit antes de decidir si se fusiona.

@@ -140,6 +140,16 @@ elif st.session_state["page"] == "home":
     visual_html, nombre_fase = get_dragon_visual(xp_actual, mi_dragon["Elemento"])
     max_xp = get_max_xp(xp_actual)
 
+    # Si la etapa ha cambiado desde la última visita a la guarida, se
+    # celebra la evolución con brillo dorado. En la primera visita no
+    # se anima: solo se recuerda la etapa actual.
+    stage_key = f"last_stage_{st.session_state['current_user']}"
+    previous_stage = st.session_state.get(stage_key)
+    if previous_stage and previous_stage != nombre_fase:
+        visual_html = visual_html.replace("dragon-stage", "dragon-stage dragon-evolve", 1)
+        st.balloons()
+    st.session_state[stage_key] = nombre_fase
+
     st.markdown("<div class='hero-header'><h1 style='font-size: 2rem;'>Le Repaire</h1></div>", unsafe_allow_html=True)
     st.markdown("<div class='solid-panel'>", unsafe_allow_html=True)
     st.markdown(f"<h2 style='text-align:center;'>{mi_dragon['NombreDragon']}</h2>", unsafe_allow_html=True)
@@ -158,6 +168,13 @@ elif st.session_state["page"] == "home":
     """,
         unsafe_allow_html=True,
     )
+    if xp_actual < 1000:
+        st.markdown(
+            f"<p class='next-stage'>Prochaine évolution : encore {max_xp - xp_actual} XP</p>",
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown("<p class='next-stage'>Stade légendaire atteint ✨</p>", unsafe_allow_html=True)
     st.markdown("</div>", unsafe_allow_html=True)
 
 # --- EL GREMIO (CON FEEDBACK EDUCATIVO, EXPLICACIÓN Y 20 XP) ---

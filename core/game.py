@@ -7,10 +7,9 @@ Etapas según el XP total:
 - de 600 a 999 XP: dragón adulto
 - 1000 XP o más: dragón legendario
 
-PENDIENTE: las tres últimas etapas todavía se muestran con emoticonos
-(🦖, 🐲, 🐉) porque no hay imágenes reales para ellas en el repositorio.
-Cuando Sergio añada esas imágenes, solo hay que cambiar
-get_dragon_visual() en este archivo; el resto de la app no se toca.
+Las cinco etapas tienen imagen real y cada familia se diferencia en
+algo más que el color: lava y brasas en fuego, olas, burbujas y perlas
+en agua, y hojas, ramas y flores en planta.
 """
 
 import streamlit as st
@@ -20,17 +19,33 @@ from data.storage import FILE_DRAGONS, save_data
 # XP necesario para pasar a la siguiente etapa.
 STAGE_LIMITS = [100, 300, 600, 1000]
 
-# Imágenes reales que existen hoy en el repositorio (huevo y bebé).
-# Las etapas superiores usan emoticonos hasta que se añadan sus PNG.
-_EGG_STAGE = {
-    "feu": ("<div class='dragon-egg egg-feu glow-feu'></div>", "L'Œuf de Lave"),
-    "eau": ("<div class='dragon-egg egg-eau glow-eau'></div>", "L'Œuf des Courants"),
-    "plante": ("<div class='dragon-egg egg-plante glow-plante'></div>", "L'Œuf des Racines"),
-}
-_BABY_STAGE = {
-    "feu": ("<div class='dragon-baby baby-feu glow-feu'></div>", "Bébé de Feu"),
-    "eau": ("<div class='dragon-baby baby-eau glow-eau'></div>", "Bébé d'Eau"),
-    "plante": ("<div class='dragon-baby baby-plante glow-plante'></div>", "Bébé de Plante"),
+# Una imagen real para cada combinación de etapa y familia.
+_STAGE_VISUALS = {
+    "egg": {
+        "feu": ("<div class='dragon-stage egg-feu glow-feu'></div>", "L'Œuf de Lave"),
+        "eau": ("<div class='dragon-stage egg-eau glow-eau'></div>", "L'Œuf des Courants"),
+        "plante": ("<div class='dragon-stage egg-plante glow-plante'></div>", "L'Œuf des Racines"),
+    },
+    "baby": {
+        "feu": ("<div class='dragon-stage baby-feu glow-feu'></div>", "Bébé de Feu"),
+        "eau": ("<div class='dragon-stage baby-eau glow-eau'></div>", "Bébé d'Eau"),
+        "plante": ("<div class='dragon-stage baby-plante glow-plante'></div>", "Bébé de Plante"),
+    },
+    "young": {
+        "feu": ("<div class='dragon-stage young-feu glow-feu'></div>", "Jeune Dragon de Feu"),
+        "eau": ("<div class='dragon-stage young-eau glow-eau'></div>", "Jeune Dragon d'Eau"),
+        "plante": ("<div class='dragon-stage young-plante glow-plante'></div>", "Jeune Dragon de Plante"),
+    },
+    "adult": {
+        "feu": ("<div class='dragon-stage adult-feu glow-feu'></div>", "Dragon Adulte de Feu"),
+        "eau": ("<div class='dragon-stage adult-eau glow-eau'></div>", "Dragon Adulte d'Eau"),
+        "plante": ("<div class='dragon-stage adult-plante glow-plante'></div>", "Dragon Adulte de Plante"),
+    },
+    "legendary": {
+        "feu": ("<div class='dragon-stage legendary-feu glow-feu'></div>", "Dragon Légendaire de Feu"),
+        "eau": ("<div class='dragon-stage legendary-eau glow-eau'></div>", "Dragon Légendaire d'Eau"),
+        "plante": ("<div class='dragon-stage legendary-plante glow-plante'></div>", "Dragon Légendaire de Plante"),
+    },
 }
 
 
@@ -48,14 +63,16 @@ def get_dragon_visual(xp, elemento):
     """Devuelve (html, nombre de la etapa) según el XP y el elemento."""
     key = _element_key(elemento)
     if xp < 100:
-        return _EGG_STAGE[key]
-    if xp < 300:
-        return _BABY_STAGE[key]
-    if xp < 600:
-        return "<div class='dragon-emoji'>🦖</div>", "Jeune Dragon"
-    if xp < 1000:
-        return "<div class='dragon-emoji'>🐲</div>", "Dragon Adulte"
-    return "<div class='dragon-emoji'>🐉</div>", "Dragon Légendaire"
+        stage = "egg"
+    elif xp < 300:
+        stage = "baby"
+    elif xp < 600:
+        stage = "young"
+    elif xp < 1000:
+        stage = "adult"
+    else:
+        stage = "legendary"
+    return _STAGE_VISUALS[stage][key]
 
 
 def get_max_xp(xp):
