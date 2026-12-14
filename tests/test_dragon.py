@@ -23,11 +23,11 @@ class TestQuestions(unittest.TestCase):
         for course in COURSES.values():
             self.assertEqual(len(course["units"]), 2)
             for unit in course["units"]:
-                self.assertEqual(len(unit["questions"]), 5)
+                self.assertEqual(len(unit["questions"]), 15)
 
     def test_questions_valid_and_unique(self):
         bank = all_questions()
-        self.assertEqual(len(bank), 60)
+        self.assertEqual(len(bank), 180)
         for q in bank.values():
             self.assertEqual(len(q["options"]), 4)
             self.assertIn(q["correct"], range(4))
@@ -37,7 +37,7 @@ class TestQuestions(unittest.TestCase):
 
     def test_unit_questions_carry_course_and_unit(self):
         questions = unit_questions("3ESO", "no-existe")
-        self.assertEqual(len(questions), 5)
+        self.assertEqual(len(questions), 15)
         self.assertEqual(questions[0]["course"], "3ESO")
 
 
