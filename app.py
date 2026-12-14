@@ -33,7 +33,7 @@ from core.logic import (
     daily_request, dragon_needs, equipped_items, evolution_choice_due,
     journey_nodes, neediest, seal_for_unit,
     owned_items,
-    review_schedule,
+    review_schedule, select_missions,
     set_price, shuffled_options, unit_medals, update_streak, weekly_xp,
 )
 from data.questions import (
@@ -633,7 +633,16 @@ elif st.session_state["page"] == "missions":
                             "cette zone de ton dragon.")
                 st.rerun()
 
-    for mission in merged_unit_questions(cfg):
+    bank_questions = merged_unit_questions(cfg)
+    todays = select_missions(
+        bank_questions, my_answers(),
+        seed=f"{st.session_state['current_user']}|{datetime.now():%Y-%m-%d}",
+        count=5,
+    )
+    st.caption(f"🎲 5 missions choisies pour toi dans une banque de "
+               f"{len(bank_questions)} questions : elles changent chaque jour "
+               f"et évitent celles déjà réussies.")
+    for mission in todays:
         render_mission(mission, mission.get("xp", 20), "unit")
 
     # Repaso espaciado con fechas: los fallos vuelven en 1, 3 y 7 días.

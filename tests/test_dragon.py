@@ -284,3 +284,16 @@ class SoundTest(unittest.TestCase):
         from core.audio import tone_wav
         self.assertTrue(tone_wav("correct").startswith(b"RIFF"))
         self.assertGreater(len(tone_wav("evolve")), len(tone_wav("correct")))
+
+
+class SelectMissionsTest(unittest.TestCase):
+    def test_avoids_passed_and_rotates(self):
+        from core.logic import select_missions
+        qs = [{"id": f"q{i}"} for i in range(15)]
+        answers = [{"MisionId": "q0", "Correcta": "True"}]
+        picked = select_missions(qs, answers, seed="A07|2026-12-14")
+        self.assertEqual(len(picked), 5)
+        self.assertNotIn("q0", [q["id"] for q in picked])
+        other = select_missions(qs, answers, seed="B12|2026-12-14")
+        self.assertNotEqual([q["id"] for q in picked],
+                            [q["id"] for q in other])

@@ -86,7 +86,8 @@ def unit_medals(answers, units):
     medals = []
     for unit in units or []:
         qids = [q["id"] for q in unit.get("questions", [])]
-        if qids and all(qid in passed for qid in qids):
+        needed = min(5, len(qids))
+        if qids and sum(1 for qid in qids if qid in passed) >= needed:
             medals.append(unit["id"])
     return medals
 
@@ -338,8 +339,8 @@ def journey_nodes(answers, units, active_unit_id):
         }
         nodes.append({
             "id": unit["id"], "title": unit["title"], "state": state,
-            "done": sum(1 for qid in qids if qid in passed),
-            "total": len(qids), "seal": seal_for_unit(i),
+            "done": min(sum(1 for qid in qids if qid in passed), min(5, len(qids))),
+            "total": min(5, len(qids)), "seal": seal_for_unit(i),
         })
     return nodes
 
@@ -501,3 +502,24 @@ def evolution_choice_due(xp, camino):
     if camino in ("nan", "none"):
         camino = ""
     return int(xp or 0) >= EVOLUTION_CHOICE_XP and camino not in EVOLUTION_PATHS
+
+
+def select_missions(questions, answers, seed="", count=5):
+    """Elige misiones del banco: primero las no superadas, rotando por alumno.
+
+    Así cada alumno ve una selección distinta y no siempre las mismas;
+    las ya superadas solo vuelven cuando se agota el banco.
+    """
+    import hashlib
+
+    passed = {
+        str(row.get("MisionId", ""))
+        for row in answers or []
+        if str(row.get("Correcta", "")).lower() in ("true", "1", "sí", "si")
+    }
+    def key(question):
+        return hashlib.md5(f"{seed}|{question['id']}".encode()).hexdigest()
+    ordered = sorted(questions or [], key=key)
+    fresh = [q for q in ordered if q["id"] not in passed]
+    done = [q for q in ordered if q["id"] in passed]
+    return (fresh + done)[:count]

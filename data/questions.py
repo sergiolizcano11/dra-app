@@ -775,6 +775,20 @@ COURSES = {
 DEFAULT_COURSE = "1ESO"
 DEFAULT_UNIT = COURSES[DEFAULT_COURSE]["units"][0]["id"]
 
+# Banco ampliado: 10 preguntas extra por unidad (180 en total). Se mezclan
+# con las originales para que la selección diaria no repita siempre las mismas.
+try:
+    from data.questions_extra import EXTRA as _EXTRA
+except Exception:  # pragma: no cover - import relativo en pruebas
+    from questions_extra import EXTRA as _EXTRA
+
+for _data in COURSES.values():
+    for _unit in _data["units"]:
+        _existing = {q["id"] for q in _unit["questions"]}
+        for _question in _EXTRA.get(_unit["id"], []):
+            if _question["id"] not in _existing:
+                _unit["questions"].append(_question)
+
 
 def course_labels():
     """Devuelve un dict {clave de curso: etiqueta visible}."""
