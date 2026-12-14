@@ -241,3 +241,12 @@ class EvolutionPathTest(unittest.TestCase):
         self.assertFalse(evolution_choice_due(40, ""))
         self.assertTrue(evolution_choice_due(60, ""))
         self.assertFalse(evolution_choice_due(200, "ailes"))
+
+
+class StorageRowTest(unittest.TestCase):
+    def test_answer_row_keeps_correcta_text(self):
+        from data.storage import FILE_ANSWERS, _row_data
+        row = {"FechaISO": "2026-12-14T10:00:00", "Alias": "A07",
+               "Clase": "3E", "MisionId": "q1", "Correcta": "True", "XPConcedido": "20"}
+        data = _row_data(FILE_ANSWERS, row)
+        self.assertEqual(data["Correcta"], "True")

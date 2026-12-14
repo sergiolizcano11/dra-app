@@ -72,7 +72,9 @@ _COLLECTIONS = {
     FILE_CLASSES: "dragon_classes",
     FILE_CUSTOM_QUESTIONS: "dragon_custom_questions",
 }
-_NUMERIC_COLUMNS = {"XP", "Escamas", "Racha", "ObjetivoSemanal", "Correcta"}
+# Correcta NO es numérica: se guarda como True/False y convertirla
+# a entero rompía la sincronización de respuestas con Firestore.
+_NUMERIC_COLUMNS = {"XP", "Escamas", "Racha", "ObjetivoSemanal"}
 
 _cloud_client = None
 _cloud_error = ""
