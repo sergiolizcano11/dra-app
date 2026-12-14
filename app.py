@@ -210,7 +210,7 @@ def enter_home(alias, clase_norm):
 # --- LOGIN: ALIAS + CLASE + CÓDIGO PERSONAL ---
 if st.session_state["page"] == "login":
     st.markdown(f"<div class='hero-header'><h1>{t['title']}</h1><p>{t['welcome']}</p></div>", unsafe_allow_html=True)
-    st.markdown(
+    st.html(
         "<div class='egg-row'>"
         + "".join(
             f"<span class='egg' style=\"background-image:url('{egg_visual(el)}')\"></span>"
@@ -288,12 +288,11 @@ elif st.session_state["page"] == "incubator":
         cols = st.columns(3)
         for col, (label, key, desc) in zip(cols, families):
             with col:
-                st.markdown(
+                st.html(
                     f"<div class='family-card'>"
                     f"<div class='egg' style=\"background-image:url('{egg_visual(key)}')\"></div>"
                     f"<div class='name'>{label}</div>"
                     f"<div class='desc'>{desc}</div></div>",
-                    unsafe_allow_html=True,
                 )
         elemento = st.radio("", [f[0] for f in families], horizontal=True)
         if st.form_submit_button("Adopter l'Œuf"):
@@ -581,10 +580,9 @@ elif st.session_state["page"] == "boutique":
         mi_dragon.get("Equipado", "{}"), mi_dragon.get("Color", "naturel"),
         preview_equipado=preview_equipped, preview_color=preview_color,
     )
-    st.markdown(
+    st.html(
         f"<div class='solid-panel'>{visual_html}"
         f"<p style='text-align:center;'><strong>🐚 {scales} écailles</strong></p></div>",
-        unsafe_allow_html=True,
     )
     if preview_item or preview_color:
         st.info("👀 Aperçu en direct : rien n'est acheté ni gardé.")
