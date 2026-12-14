@@ -348,6 +348,15 @@ elif st.session_state["page"] == "home":
         xp_actual, mi_dragon["Elemento"],
         mi_dragon.get("Equipado", "{}"), mi_dragon.get("Color", "naturel"),
     )
+    # El camino elegido se ve sobre el dragón en la escena.
+    _camino = str(mi_dragon.get("Camino") or "").strip().lower()
+    if _camino in EVOLUTION_PATHS:
+        _emoji = EVOLUTION_PATHS[_camino]["emoji"]
+        visual_html = visual_html.replace(
+            "</div>",
+            f"<span class='dragon-path path-{_camino}' aria-hidden='true'>{_emoji}</span></div>",
+            1,
+        )
     max_xp = get_max_xp(xp_actual)
 
     # Si la etapa ha cambiado desde la última visita a la guarida, se

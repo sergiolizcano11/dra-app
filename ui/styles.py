@@ -376,6 +376,13 @@ MAIN_CSS = """
         filter: drop-shadow(0 4px 6px rgba(10,6,24,.45));
         animation: dragon-life 5.2s infinite ease-in-out;
     }
+    .dragon-path { position:absolute; z-index:4; pointer-events:none;
+        filter: drop-shadow(0 4px 8px rgba(10,6,24,.45)); }
+    .path-ailes { top:16%; left:50%; transform:translateX(-50%);
+        font-size:4.2rem; opacity:.95; }
+    .path-cristal { top:0; left:50%; transform:translateX(-50%);
+        font-size:2.6rem; }
+
     .acc-tete { top: 2%; left: 50%; transform: translateX(-50%); }
     .acc-yeux { top: 24%; left: 50%; transform: translateX(-50%); }
     .acc-cou { top: 52%; left: 50%; transform: translateX(-50%); }
