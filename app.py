@@ -456,7 +456,9 @@ elif st.session_state["page"] == "home":
     )
     # Evolución con elección: al salir del huevo, cada alumno elige
     # el camino de su dragón y se queda para siempre.
-    camino = str(mi_dragon.get("Camino") or "").strip()
+    camino = str(mi_dragon.get("Camino") or "").strip().lower()
+    if camino in ("nan", "none"):
+        camino = ""
     if camino in EVOLUTION_PATHS:
         st.html(
             "<div class='solid-panel' style='padding:12px;text-align:center;'>"

@@ -479,4 +479,7 @@ EVOLUTION_CHOICE_XP = 60
 
 def evolution_choice_due(xp, camino):
     """Toca elegir camino al salir del huevo, una sola vez."""
-    return int(xp or 0) >= EVOLUTION_CHOICE_XP and not str(camino or "").strip()
+    camino = str(camino or "").strip().lower()
+    if camino in ("nan", "none"):
+        camino = ""
+    return int(xp or 0) >= EVOLUTION_CHOICE_XP and camino not in EVOLUTION_PATHS

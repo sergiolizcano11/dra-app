@@ -250,3 +250,10 @@ class StorageRowTest(unittest.TestCase):
                "Clase": "3E", "MisionId": "q1", "Correcta": "True", "XPConcedido": "20"}
         data = _row_data(FILE_ANSWERS, row)
         self.assertEqual(data["Correcta"], "True")
+
+
+class EvolutionNanTest(unittest.TestCase):
+    def test_nan_camino_still_due(self):
+        from core.logic import evolution_choice_due
+        self.assertTrue(evolution_choice_due(100, "nan"))
+        self.assertTrue(evolution_choice_due(100, float("nan")))
