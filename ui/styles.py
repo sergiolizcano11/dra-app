@@ -441,6 +441,10 @@ MAIN_CSS = """
     }
     .tod-nuit .stars, .tod-crepuscule .stars { opacity:.95; }
     .dragon-stage { width: 76%; height: 76%; bottom: 4%; top: auto; }
+    .need-faim { background: linear-gradient(90deg,#e4572e,#f2a541); }
+    .need-energie { background: linear-gradient(90deg,#2e86e4,#41c7f2); }
+    .need-humeur { background: linear-gradient(90deg,#d6336c,#f2c541); }
+
     .speech-bubble {
         position: relative; max-width: 430px; margin: 12px auto 2px;
         background: #fff; color: var(--text); font-weight: 700;

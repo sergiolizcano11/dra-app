@@ -387,3 +387,49 @@ def weekly_accuracy(answers):
          "pct": round(100 * s["correct"] / s["attempts"]) if s["attempts"] else 0}
         for week, s in sorted(weeks.items())
     ]
+
+
+# --- Necesidades Tamagotchi: cuidar al dragón practicando ---
+# Cada necesidad se alimenta con un área: hambre con vocabulario,
+# energía con gramática y ánimo con comprensión/cultura. Sin castigo:
+# bajan despacio con los días y nunca llegan a cero del todo.
+NEEDS = {
+    "faim": {"label": "🍎 Faim", "areas": ("vocabulaire",),
+             "ask": "J'ai faim de mots ! Nourris-moi avec du vocabulaire."},
+    "energie": {"label": "⚡ Énergie", "areas": ("grammaire",),
+                "ask": "Je suis fatigué… La grammaire me redonne de l'énergie !"},
+    "humeur": {"label": "💛 Humeur", "areas": ("comprehension", "culture"),
+               "ask": "Raconte-moi quelque chose : compréhension ou culture !"},
+}
+
+
+def dragon_needs(answers, today=None):
+    """Nivel 5-100 de cada necesidad según aciertos recientes por área."""
+    from datetime import date, datetime
+    today = today or date.today()
+    needs = {}
+    for key, cfg in NEEDS.items():
+        correct_days = []
+        for row in answers or []:
+            if str(row.get("Area", "")).strip().lower() not in cfg["areas"]:
+                continue
+            if str(row.get("Correcta", "")).lower() not in ("true", "1", "sí", "si"):
+                continue
+            try:
+                day = datetime.fromisoformat(str(row.get("FechaISO", ""))[:19]).date()
+            except ValueError:
+                continue
+            correct_days.append(day)
+        if not correct_days:
+            needs[key] = 55
+            continue
+        recent = sum(1 for d in correct_days if 0 <= (today - d).days <= 6)
+        days_since = max(0, (today - max(correct_days)).days)
+        needs[key] = max(5, min(100, 40 + 18 * recent - 10 * days_since))
+    return needs
+
+
+def neediest(needs):
+    """La necesidad más baja, para que el dragón pida ayuda concreta."""
+    key = min(needs, key=lambda k: needs[k])
+    return key, NEEDS[key]["ask"]

@@ -27,9 +27,10 @@ from core.audio import speak_current, tts_audio_bytes
 from core.diploma import diploma_pdf
 from core.game import egg_visual, ganar_xp, get_dragon_visual, get_max_xp
 from core.logic import (
-    AREAS, BOUTIQUE, BOUTIQUE_SETS, COLORS, JOURNAL_XP, REVIEW_XP,
+    AREAS, BOUTIQUE, BOUTIQUE_SETS, COLORS, JOURNAL_XP, NEEDS, REVIEW_XP,
     area_strengths, buy_color, buy_item, buy_set, dragon_mood, equip,
-    equipped_items, journey_nodes, owned_items, review_schedule,
+    dragon_needs, equipped_items, journey_nodes, neediest, owned_items,
+    review_schedule,
     set_price, shuffled_options, unit_medals, update_streak, weekly_xp,
 )
 from data.questions import (
@@ -417,6 +418,18 @@ elif st.session_state["page"] == "home":
         f"<span>🏅 {len(medals)} médaille(s) d'unité</span>"
         "</div>"
     )
+    # Necesidades Tamagotchi: hambre, energía y ánimo se alimentan
+    # practicando áreas concretas; el dragón pide lo que más necesita.
+    needs = dragon_needs(answers)
+    needs_html = "<h3 style='text-align:center;'>🐉 Prends soin de ton dragon</h3>" + "".join(
+        f"<div class='area-row'><div class='area-label'><span>{NEEDS[k]['label']}</span>"
+        f"<span>{v}%</span></div>"
+        f"<div class='area-bar'><div class='area-fill need-{k}' style='width:{v}%'></div></div></div>"
+        for k, v in needs.items()
+    )
+    _, need_ask = neediest(needs)
+    if min(needs.values()) < 70:
+        needs_html += f"<div class='speech-bubble'>💬 {need_ask}</div>"
     # Un solo bloque HTML: si se abre y se cierra el panel en llamadas
     # separadas, Streamlit deja un recuadro vacío y el contenido fuera.
     # st.html, no Markdown: con la imagen incrustada y tantos bloques
@@ -433,7 +446,7 @@ elif st.session_state["page"] == "home":
         + f"<div class='xp-fill' style='width: {pct}%;'></div>"
         + f"<div class='xp-text'>{xp_actual} / {max_xp} XP</div></div>"
         + f"<p class='next-stage'>{next_stage}</p>"
-        + badges_html
+        + badges_html + needs_html
         + "<h3 style='text-align:center;'>💪 Zones renforcées</h3>"
         + areas_html + goal_html + journey_html
         + "</div>"

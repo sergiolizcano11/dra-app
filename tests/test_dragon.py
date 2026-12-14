@@ -195,3 +195,21 @@ class TestSegundaRonda(unittest.TestCase):
         self.assertEqual(len(questions), 1)
         self.assertEqual(questions[0]["options"][0], "suis")
         self.assertEqual(custom_questions(df, "2ESO", "1eso-u1"), [])
+
+
+class NeedsTest(unittest.TestCase):
+    def test_needs_fed_by_area_and_decay(self):
+        from datetime import date
+        from core.logic import dragon_needs, neediest
+        today = date(2026, 12, 14)
+        answers = [
+            {"Area": "vocabulaire", "Correcta": "True", "FechaISO": "2026-12-14T10:00:00"},
+            {"Area": "vocabulaire", "Correcta": "True", "FechaISO": "2026-12-13T10:00:00"},
+        ]
+        needs = dragon_needs(answers, today)
+        self.assertGreater(needs["faim"], needs["energie"])
+        self.assertEqual(needs["energie"], 55)
+        key, ask = neediest(needs)
+        self.assertIn(key, ("energie", "humeur"))
+        old = [{"Area": "grammaire", "Correcta": "True", "FechaISO": "2026-12-01T10:00:00"}]
+        self.assertLess(dragon_needs(old, today)["energie"], 55)
