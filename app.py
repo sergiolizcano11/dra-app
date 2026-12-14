@@ -27,7 +27,7 @@ from core.audio import play_sound, speak_current, tts_audio_bytes
 from core.diploma import carnet_pdf, diploma_pdf
 from core.game import egg_visual, ganar_xp, get_dragon_visual, get_max_xp
 from core.logic import (
-    AREAS, BOUTIQUE, BOUTIQUE_SETS, COLORS, EVOLUTION_PATHS, JOURNAL_XP,
+    AREA_FEEDS, AREAS, BOUTIQUE, BOUTIQUE_SETS, COLORS, EVOLUTION_PATHS, JOURNAL_XP,
     NEEDS, REVIEW_XP,
     area_strengths, buy_color, buy_item, buy_set, dragon_mood, equip,
     daily_request, dragon_needs, equipped_items, evolution_choice_due,
@@ -586,7 +586,8 @@ elif st.session_state["page"] == "missions":
         global df_answers, df_dragones
         m_id = mission["id"]
         area_label = AREAS.get(mission.get("area", ""), "")
-        with st.expander(f"{mission['title']} · {area_label} · +{xp_value} XP"):
+        feed = AREA_FEEDS.get(mission.get("area", ""), "")
+        with st.expander(f"{mission['title']} · {area_label} · {feed} · +{xp_value} XP"):
             st.markdown(f"<div id='game-question'>{mission['question']}</div>",
                         unsafe_allow_html=True)
             if st.button("🔊 Écouter la question", key=f"speak_{key_prefix}_{m_id}"):
@@ -639,9 +640,15 @@ elif st.session_state["page"] == "missions":
         seed=f"{st.session_state['current_user']}|{datetime.now():%Y-%m-%d}",
         count=5,
     )
+    from collections import Counter
+    counts = Counter(q.get("area", "") for q in bank_questions)
     st.caption(f"🎲 5 missions choisies pour toi dans une banque de "
-               f"{len(bank_questions)} questions : elles changent chaque jour "
-               f"et évitent celles déjà réussies.")
+               f"{len(bank_questions)} questions : elles changent chaque jour, "
+               f"évitent celles déjà réussies et équilibrent les besoins "
+               f"de ton dragon.")
+    st.caption("🍎 Vocabulaire = Faim · ⚡ Grammaire = Énergie · "
+               "💛 Compréhension et Culture = Humeur  |  Banque de l'unité : "
+               + " · ".join(f"{AREAS[a]} {counts.get(a, 0)}" for a in AREAS))
     for mission in todays:
         render_mission(mission, mission.get("xp", 20), "unit")
 

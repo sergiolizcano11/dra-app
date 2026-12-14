@@ -297,3 +297,15 @@ class SelectMissionsTest(unittest.TestCase):
         other = select_missions(qs, answers, seed="B12|2026-12-14")
         self.assertNotEqual([q["id"] for q in picked],
                             [q["id"] for q in other])
+
+
+class BalancedMissionsTest(unittest.TestCase):
+    def test_each_need_present(self):
+        from core.logic import select_missions
+        areas = ["vocabulaire", "grammaire", "comprehension", "culture"]
+        qs = [{"id": f"q{i}", "area": areas[i % 4]} for i in range(16)]
+        picked = select_missions(qs, [], seed="A07")
+        got = {q["area"] for q in picked}
+        self.assertIn("vocabulaire", got)
+        self.assertIn("grammaire", got)
+        self.assertTrue(got & {"comprehension", "culture"})

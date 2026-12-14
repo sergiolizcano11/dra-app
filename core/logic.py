@@ -522,4 +522,29 @@ def select_missions(questions, answers, seed="", count=5):
     ordered = sorted(questions or [], key=key)
     fresh = [q for q in ordered if q["id"] not in passed]
     done = [q for q in ordered if q["id"] in passed]
-    return (fresh + done)[:count]
+    pool = fresh + done
+    # Equilibrio por necesidad: cada día hay comida, energía y ánimo.
+    groups = {
+        "faim": [q for q in pool if q.get("area") == "vocabulaire"],
+        "energie": [q for q in pool if q.get("area") == "grammaire"],
+        "humeur": [q for q in pool if q.get("area") in ("comprehension", "culture")],
+    }
+    picked, used = [], set()
+    for group in groups.values():
+        for question in group[:1]:
+            picked.append(question); used.add(question["id"])
+    for question in pool:
+        if len(picked) >= count:
+            break
+        if question["id"] not in used:
+            picked.append(question); used.add(question["id"])
+    return picked[:count]
+
+
+# Qué necesidad alimenta cada categoría del banco.
+AREA_FEEDS = {
+    "vocabulaire": "🍎 nourrit la Faim",
+    "grammaire": "⚡ donne de l'Énergie",
+    "comprehension": "💛 améliore l'Humeur",
+    "culture": "💛 améliore l'Humeur",
+}
