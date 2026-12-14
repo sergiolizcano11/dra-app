@@ -23,7 +23,7 @@ import pandas as pd
 import streamlit as st
 from st_audiorec import st_audiorec
 
-from core.audio import speak_current, tts_audio_bytes
+from core.audio import play_sound, speak_current, tts_audio_bytes
 from core.diploma import carnet_pdf, diploma_pdf
 from core.game import egg_visual, ganar_xp, get_dragon_visual, get_max_xp
 from core.logic import (
@@ -88,6 +88,8 @@ init_db()
 df_dragones = load_data(FILE_DRAGONS)
 df_journal = load_data(FILE_JOURNAL)
 df_answers = load_data(FILE_ANSWERS)
+if st.session_state.get("sound_to_play"):
+    play_sound(st.session_state.pop("sound_to_play"))
 df_classes = load_data(FILE_CLASSES)
 df_custom = load_data(FILE_CUSTOM_QUESTIONS)
 
@@ -98,6 +100,7 @@ with st.sidebar:
         st.session_state.lang = st.session_state.lang_select
         st.rerun()
 
+    st.toggle("🔊 Sons doux", value=True, key="sounds_on")
     font_size = st.radio("Taille du texte", ["Normal", "Grand"],
                          horizontal=True, key="font_size")
     if font_size == "Grand":
@@ -367,6 +370,7 @@ elif st.session_state["page"] == "home":
     evolved = bool(previous_stage and previous_stage != nombre_fase)
     if evolved:
         visual_html = visual_html.replace("dragon-stage", "dragon-stage dragon-evolve", 1)
+        play_sound("evolve")
         st.balloons()
     st.session_state[stage_key] = nombre_fase
     _, greeting = dragon_mood(mi_dragon.get("UltimaActividad", ""))
@@ -619,6 +623,7 @@ elif st.session_state["page"] == "missions":
                     ganar_xp(df_dragones, st.session_state["current_user"],
                              xp, st.session_state["current_class"])
                     st.success(f"Correct ! +{xp} XP et +{xp} écailles 🌟")
+                    st.session_state["sound_to_play"] = "correct"
                     st.balloons()
                 else:
                     st.error("❌ Pas encore. La bonne réponse était : "

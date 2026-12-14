@@ -43,3 +43,33 @@ def speak_current(text):
     """Lee un texto en el idioma elegido en la sesión (el de la app)."""
     lang = st.session_state.get("lang", "Français")
     speak_text(text, lang)
+
+
+def tone_wav(kind="correct"):
+    """Tono suave generado: acierto (dos notas) o evolución (arpegio)."""
+    import math
+    import struct
+    import wave
+
+    notes = {"correct": [659.25, 783.99],
+             "evolve": [523.25, 659.25, 783.99, 1046.5]}.get(kind, [659.25])
+    rate = 22050
+    frames = bytearray()
+    for freq in notes:
+        for i in range(int(rate * 0.22)):
+            envelope = 1 - i / (rate * 0.22)
+            sample = int(9000 * envelope * math.sin(2 * math.pi * freq * i / rate))
+            frames += struct.pack("<h", sample)
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(rate)
+        wav.writeframes(bytes(frames))
+    return buffer.getvalue()
+
+
+def play_sound(kind="correct"):
+    """Reproduce el tono si el alumno no ha silenciado los sonidos."""
+    if st.session_state.get("sounds_on", True):
+        st.audio(tone_wav(kind), format="audio/wav", autoplay=True)

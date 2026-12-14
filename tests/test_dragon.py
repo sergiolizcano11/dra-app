@@ -274,3 +274,13 @@ class SealTest(unittest.TestCase):
         from core.logic import seal_for_unit
         self.assertNotEqual(seal_for_unit(0)["emoji"], seal_for_unit(1)["emoji"])
         self.assertTrue(seal_for_unit(0)["name"])
+
+
+class SoundTest(unittest.TestCase):
+    def test_tone_wav(self):
+        import sys, types
+        sys.modules.setdefault("streamlit", types.ModuleType("streamlit"))
+        sys.modules.setdefault("gtts", types.SimpleNamespace(gTTS=object))
+        from core.audio import tone_wav
+        self.assertTrue(tone_wav("correct").startswith(b"RIFF"))
+        self.assertGreater(len(tone_wav("evolve")), len(tone_wav("correct")))
