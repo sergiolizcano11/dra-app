@@ -60,3 +60,62 @@ def diploma_pdf(alias, dragon_name, stage_name, medals, xp, date_text):
     pdf += (f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
             f"startxref\n{xref}\n%%EOF").encode()
     return bytes(pdf)
+
+
+def carnet_pdf(alias, dragon_name, element, stage_name, xp, path_label,
+               medals, streak, areas, learned, date_text):
+    """Carnet imprimible A4 vertical: progreso y reflexión, sin datos personales."""
+    lines = [
+        ("Le Nid du Dragon", 26, True),
+        ("Carnet de mon dragon", 20, True),
+        ("", 12, False),
+        (f"Alias : {alias}", 15, False),
+        (f"Dragon : {dragon_name}  -  {element}", 15, False),
+        (f"Stade : {stage_name}  -  {int(xp)} XP", 15, False),
+        (f"Chemin : {path_label or 'pas encore choisi'}", 15, False),
+        (f"Medailles d'unite : {int(medals)}   -   Serie : {int(streak)} jour(s)", 15, False),
+        ("", 12, False),
+        ("Mes zones renforcees", 17, True),
+    ]
+    for label, correct, pct in areas:
+        lines.append((f"{label} : {int(correct)} reussites ({int(pct)}%)", 14, False))
+    lines += [("", 12, False), ("Aujourd'hui, j'ai appris...", 17, True)]
+    if learned:
+        for item in learned[:3]:
+            lines.append((f"- {str(item)[:90]}", 13, False))
+    else:
+        lines.append(("- Ecris ta premiere reflexion sur le Mur du Jour !", 13, False))
+    lines += [("", 12, False), (f"Date : {date_text}", 13, False),
+              ("Colle ce carnet dans ton cahier et montre-le a ta famille.", 13, True)]
+    content = ["0.83 0.66 0.16 RG 4 w 28 28 539 786 re S",
+               "0.50 0.11 0.11 rg 28 742 539 72 re f", "1 1 1 rg"]
+    y = 782
+    for text, size, bold in lines:
+        if y < 742:
+            content.append("0.09 0.07 0.13 rg")
+        if text:
+            content.append(f"BT /F1 {size} Tf 60 {y} Td ({_escape(text)}) Tj ET")
+        y -= size + 12
+    stream = "\n".join(content).encode("latin-1")
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
+        b"/Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n"
+        + stream + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
+    ]
+    pdf = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for i, obj in enumerate(objects, 1):
+        offsets.append(len(pdf))
+        pdf += f"{i} 0 obj\n".encode() + obj + b"\nendobj\n"
+    xref = len(pdf)
+    pdf += f"xref\n0 {len(objects) + 1}\n".encode()
+    pdf += b"0000000000 65535 f \n"
+    for offset in offsets:
+        pdf += f"{offset:010d} 00000 n \n".encode()
+    pdf += (f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
+            f"startxref\n{xref}\n%%EOF").encode()
+    return bytes(pdf)

@@ -24,7 +24,7 @@ import streamlit as st
 from st_audiorec import st_audiorec
 
 from core.audio import speak_current, tts_audio_bytes
-from core.diploma import diploma_pdf
+from core.diploma import carnet_pdf, diploma_pdf
 from core.game import egg_visual, ganar_xp, get_dragon_visual, get_max_xp
 from core.logic import (
     AREAS, BOUTIQUE, BOUTIQUE_SETS, COLORS, EVOLUTION_PATHS, JOURNAL_XP,
@@ -514,6 +514,27 @@ elif st.session_state["page"] == "home":
             datetime.now().strftime("%d/%m/%Y"),
         ),
         file_name=f"diplome-{mi_dragon['NombreDragon']}.pdf",
+        mime="application/pdf",
+    )
+    _learned = []
+    if not df_journal.empty:
+        _mine = df_journal[
+            (df_journal["Propietario"].astype(str) == st.session_state["current_user"])
+            & (df_journal["Clase"].astype(str) == st.session_state["current_class"])
+        ]
+        _learned = [str(x) for x in _mine["Reflexion"].tolist()[:3]]
+    _path = EVOLUTION_PATHS.get(camino, {}).get("label", "") if camino else ""
+    st.download_button(
+        "🪪 Télécharger le carnet de mon dragon (PDF)",
+        data=carnet_pdf(
+            st.session_state["current_user"], mi_dragon["NombreDragon"],
+            mi_dragon["Elemento"], nombre_fase, xp_actual, _path,
+            len(medals), int(mi_dragon.get("Racha") or 0),
+            [(label, strengths[a]["correct"], strengths[a]["pct"])
+             for a, label in AREAS.items()],
+            _learned, datetime.now().strftime("%d/%m/%Y"),
+        ),
+        file_name=f"carnet-{mi_dragon['NombreDragon']}.pdf",
         mime="application/pdf",
     )
 

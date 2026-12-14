@@ -257,3 +257,13 @@ class EvolutionNanTest(unittest.TestCase):
         from core.logic import evolution_choice_due
         self.assertTrue(evolution_choice_due(100, "nan"))
         self.assertTrue(evolution_choice_due(100, float("nan")))
+
+
+class CarnetTest(unittest.TestCase):
+    def test_carnet_pdf(self):
+        from core.diploma import carnet_pdf
+        pdf = carnet_pdf("ALIAS", "Ignis", "Feu", "Bebe", 80, "Ailes du vent",
+                         1, 2, [("Vocabulaire", 3, 100)], ["les salutations"],
+                         "14/12/2026")
+        self.assertTrue(pdf.startswith(b"%PDF"))
+        self.assertIn(b"Carnet de mon dragon", pdf)
