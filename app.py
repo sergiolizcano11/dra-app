@@ -454,23 +454,6 @@ elif st.session_state["page"] == "home":
         + areas_html + goal_html + journey_html
         + "</div>"
     )
-    # La petición del día: el dragón pide una misión concreta según
-    # los fallos debidos o el área que más necesita.
-    request = daily_request(answers, merged_unit_questions(cfg))
-    if request:
-        q = request["question"]
-        why = ("C'est une mission que tu avais ratée : réessaie, tu peux le faire !"
-               if request["reason"] == "review"
-               else "C'est ce dont ton dragon a le plus besoin aujourd'hui.")
-        st.html(
-            "<div class='solid-panel' style='padding:15px;text-align:center;'>"
-            "<h3>📜 La demande du jour</h3>"
-            f"<p><strong>{q['title']}</strong> · {AREAS.get(q.get('area',''), '')}</p>"
-            f"<p>{why}</p></div>"
-        )
-        if st.button("⚔️ Aller à la Guilde", key="daily_request_go"):
-            nav("missions")
-            st.rerun()
     # Evolución con elección: al salir del huevo, cada alumno elige
     # el camino de su dragón y se queda para siempre.
     camino = str(mi_dragon.get("Camino") or "").strip()
@@ -495,6 +478,23 @@ elif st.session_state["page"] == "home":
                         st.session_state["current_class"], Camino=key)
                     st.balloons()
                     st.rerun()
+    # La petición del día: el dragón pide una misión concreta según
+    # los fallos debidos o el área que más necesita.
+    request = daily_request(answers, merged_unit_questions(cfg))
+    if request:
+        q = request["question"]
+        why = ("C'est une mission que tu avais ratée : réessaie, tu peux le faire !"
+               if request["reason"] == "review"
+               else "C'est ce dont ton dragon a le plus besoin aujourd'hui.")
+        st.html(
+            "<div class='solid-panel' style='padding:15px;text-align:center;'>"
+            "<h3>📜 La demande du jour</h3>"
+            f"<p><strong>{q['title']}</strong> · {AREAS.get(q.get('area',''), '')}</p>"
+            f"<p>{why}</p></div>"
+        )
+        if st.button("⚔️ Aller à la Guilde", key="daily_request_go"):
+            nav("missions")
+            st.rerun()
     st.download_button(
         "🎓 Télécharger le diplôme de mon dragon (PDF)",
         data=diploma_pdf(
