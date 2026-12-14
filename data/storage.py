@@ -279,11 +279,24 @@ def _load_from_cloud(file):
 
 
 def load_data(file):
-    """Lee de Firestore si está configurado; si no, del CSV local."""
+    """Lee de Firestore y del CSV local, fusionando sin duplicar.
+
+    Si la nube aún no tiene una fila recién guardada en local (o la
+    sincronización falló), la fila local no se pierde al recargar.
+    """
     cloud = _load_from_cloud(file)
-    if cloud is not None:
+    local = _read_local(file)
+    if cloud is None:
+        return local
+    if local.empty:
         return cloud
-    return _read_local(file)
+    seen = {_doc_id(file, row) for _, row in cloud.iterrows()}
+    extra = [row for _, row in local.iterrows()
+             if _doc_id(file, row) not in seen]
+    if not extra:
+        return cloud
+    merged = pd.concat([cloud, pd.DataFrame(extra)], ignore_index=True)
+    return _ensure_columns(merged, _COLUMNS[file])
 
 
 def save_data(df, file):
