@@ -161,6 +161,35 @@ def render_teacher_panel(df_dragones, df_answers, df_journal, df_classes=None, d
         st.session_state["teacher_demo"] = not demo
         st.rerun()
 
+    # --- Apartado de prueba para el tribunal ---
+    with st.expander("🎓 Prueba para el tribunal: guion de demostración (5 minutos)"):
+        st.markdown(
+            "**Objetivo:** enseñar el recurso funcionando sin tocar datos reales.\n\n"
+            "1. **Activa el modo demostración** (botón de arriba): el panel se llena "
+            "de datos de ejemplo y ningún dato real se modifica.\n"
+            "2. **Guarida:** enseña el dragón, sus necesidades 🍎 Faim / ⚡ Énergie / "
+            "💛 Humeur y explica que cada categoría del banco alimenta una: "
+            "vocabulario, gramática y comprensión/cultura.\n"
+            "3. **Guilde:** muestra las 5 misiones del día elegidas de un banco de "
+            "15 por unidad (180 en total), distintas por alumno y sin repetir las "
+            "ya superadas; acierta una y se oye el sonido suave.\n"
+            "4. **Evolución:** cuenta la elección de camino (Ailes du vent o Cornes "
+            "de cristal), visible sobre el dragón, y los sellos con forma propia "
+            "por unidad.\n"
+            "5. **Panel:** enseña el seguimiento por alias y clase, sin nombres "
+            "reales, el ranking solo para el profesor y la configuración de "
+            "curso/unidad por clase.\n"
+            "6. **Cierre:** descarga el carnet imprimible y el diploma: lo digital "
+            "deja huella en papel para la libreta y la familia.\n\n"
+            "**Plan B sin wifi:** lleva la guía viva en PDF impresa o en el móvil, "
+            "capturas de la guarida y la Guilde, y un carnet de ejemplo impreso. "
+            "La demostración se puede contar entera sin conexión.\n\n"
+            "**Datos de menores:** solo alias, código de clase y código personal "
+            "con huella; sin apellidos, correos ni fotos. El ranking nunca es público."
+        )
+        st.checkbox("He practicado el guion una vez en voz alta", key="tribunal_practiced")
+        st.checkbox("Llevo el plan B sin wifi (guía PDF y capturas)", key="tribunal_plan_b")
+
     status = cloud_status()
     if status == "cloud":
         st.success("☁️ Guardado en la nube activo: los datos vienen de Firestore.")
