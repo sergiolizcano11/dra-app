@@ -233,3 +233,11 @@ class DailyRequestTest(unittest.TestCase):
                 "FechaISO": "2026-12-14T10:00:00"}]
         req = daily_request(fed, qs, today)
         self.assertEqual(req["question"]["id"], "q2")
+
+
+class EvolutionPathTest(unittest.TestCase):
+    def test_choice_due_once(self):
+        from core.logic import evolution_choice_due
+        self.assertFalse(evolution_choice_due(40, ""))
+        self.assertTrue(evolution_choice_due(60, ""))
+        self.assertFalse(evolution_choice_due(200, "ailes"))

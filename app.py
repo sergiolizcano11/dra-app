@@ -27,9 +27,11 @@ from core.audio import speak_current, tts_audio_bytes
 from core.diploma import diploma_pdf
 from core.game import egg_visual, ganar_xp, get_dragon_visual, get_max_xp
 from core.logic import (
-    AREAS, BOUTIQUE, BOUTIQUE_SETS, COLORS, JOURNAL_XP, NEEDS, REVIEW_XP,
+    AREAS, BOUTIQUE, BOUTIQUE_SETS, COLORS, EVOLUTION_PATHS, JOURNAL_XP,
+    NEEDS, REVIEW_XP,
     area_strengths, buy_color, buy_item, buy_set, dragon_mood, equip,
-    daily_request, dragon_needs, equipped_items, journey_nodes, neediest,
+    daily_request, dragon_needs, equipped_items, evolution_choice_due,
+    journey_nodes, neediest,
     owned_items,
     review_schedule,
     set_price, shuffled_options, unit_medals, update_streak, weekly_xp,
@@ -469,6 +471,30 @@ elif st.session_state["page"] == "home":
         if st.button("⚔️ Aller à la Guilde", key="daily_request_go"):
             nav("missions")
             st.rerun()
+    # Evolución con elección: al salir del huevo, cada alumno elige
+    # el camino de su dragón y se queda para siempre.
+    camino = str(mi_dragon.get("Camino") or "").strip()
+    if camino in EVOLUTION_PATHS:
+        st.html(
+            "<div class='solid-panel' style='padding:12px;text-align:center;'>"
+            f"<strong>{EVOLUTION_PATHS[camino]['label']}</strong> · "
+            f"{EVOLUTION_PATHS[camino]['desc']}</div>"
+        )
+    elif evolution_choice_due(xp_actual, camino):
+        st.html(
+            "<div class='solid-panel' style='padding:15px;text-align:center;'>"
+            "<h3>✨ Ton dragon évolue ! Choisis son chemin</h3>"
+            "<p>Ce choix reste pour toujours : chaque dragon est unique.</p></div>"
+        )
+        cols = st.columns(2)
+        for col, (key, path) in zip(cols, EVOLUTION_PATHS.items()):
+            with col:
+                if st.button(f"{path['label']}\n{path['desc']}", key=f"path_{key}"):
+                    update_student_fields(
+                        df_dragones, st.session_state["current_user"],
+                        st.session_state["current_class"], Camino=key)
+                    st.balloons()
+                    st.rerun()
     st.download_button(
         "🎓 Télécharger le diplôme de mon dragon (PDF)",
         data=diploma_pdf(

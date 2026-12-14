@@ -39,7 +39,7 @@ DRAGON_COLUMNS = [
     "Propietario", "NombreDragon", "Elemento", "XP",
     "Clase", "CodigoHash", "FechaAlta", "UltimaActividad",
     # Tamagotchi: escamas para la boutique, personalización y racha.
-    "Escamas", "Accesorios", "Equipado", "Color", "Racha", "UltimoDia",
+    "Escamas", "Accesorios", "Equipado", "Color", "Racha", "UltimoDia", "Camino",
 ]
 JOURNAL_COLUMNS = ["Propietario", "Date", "Reflexion", "Clase", "FechaISO", "Emocion"]
 ANSWER_COLUMNS = [

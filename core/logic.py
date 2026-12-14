@@ -465,3 +465,18 @@ def daily_request(answers, questions, today=None):
             area_need[area] = needs[key]
     pending.sort(key=lambda q: area_need.get(q.get("area", ""), 55))
     return {"question": pending[0], "reason": "need"}
+
+
+# --- Evolución con elección: cada dragón sigue su camino ---
+EVOLUTION_PATHS = {
+    "ailes": {"label": "🪽 Ailes du vent", "emoji": "🪽",
+              "desc": "De grandes ailes pour voler loin et vite."},
+    "cristal": {"label": "💎 Cornes de cristal", "emoji": "💎",
+                "desc": "Des cornes de cristal qui brillent dans la nuit."},
+}
+EVOLUTION_CHOICE_XP = 60
+
+
+def evolution_choice_due(xp, camino):
+    """Toca elegir camino al salir del huevo, una sola vez."""
+    return int(xp or 0) >= EVOLUTION_CHOICE_XP and not str(camino or "").strip()
