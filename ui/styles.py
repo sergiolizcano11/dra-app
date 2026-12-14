@@ -391,6 +391,11 @@ MAIN_CSS = """
     .acc-tete { top: 2%; left: 50%; transform: translateX(-50%); }
     .acc-yeux { top: 24%; left: 50%; transform: translateX(-50%); }
     .acc-cou { top: 52%; left: 50%; transform: translateX(-50%); }
+    /* Accesorios centrados sobre la cabeza del bebé, no de la escena. */
+    .scene-baby .acc-tete { top:10%; left:47%; }
+    .scene-baby .acc-yeux { top:34%; left:47%; }
+    .scene-baby .acc-cou { top:58%; left:47%; }
+
     .scene-egg .dragon-accessory { animation: egg-rock 3.6s infinite ease-in-out; }
 
     /* Áreas fortalecidas, racha, medallas y objetivo de clase. */
