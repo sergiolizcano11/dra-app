@@ -63,7 +63,7 @@ def diploma_pdf(alias, dragon_name, stage_name, medals, xp, date_text):
 
 
 def carnet_pdf(alias, dragon_name, element, stage_name, xp, path_label,
-               medals, streak, areas, learned, date_text):
+               medals, streak, areas, learned, date_text, seal_names=None):
     """Carnet imprimible A4 vertical: progreso y reflexión, sin datos personales."""
     lines = [
         ("Le Nid du Dragon", 26, True),
@@ -73,7 +73,8 @@ def carnet_pdf(alias, dragon_name, element, stage_name, xp, path_label,
         (f"Dragon : {dragon_name}  -  {element}", 15, False),
         (f"Stade : {stage_name}  -  {int(xp)} XP", 15, False),
         (f"Chemin : {path_label or 'pas encore choisi'}", 15, False),
-        (f"Medailles d'unite : {int(medals)}   -   Serie : {int(streak)} jour(s)", 15, False),
+        (f"Sceaux d'unite : {int(medals)}   -   Serie : {int(streak)} jour(s)", 15, False),
+        (("Mes sceaux : " + ", ".join(seal_names)) if seal_names else "Mes sceaux : aucun pour le moment", 13, False),
         ("", 12, False),
         ("Mes zones renforcees", 17, True),
     ]

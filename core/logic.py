@@ -301,11 +301,29 @@ def shuffled_options(question, seed_text):
     return shuffled, order.index(int(question["correct"]))
 
 
+# Cada unidad tiene su sello: forma, color y nombre propios, para que
+# coleccionarlos se vea distinto en el mapa, la guarida y el carnet.
+UNIT_SEALS = [
+    {"emoji": "🔶", "name": "Sceau du soleil"},
+    {"emoji": "🔷", "name": "Sceau de la rivière"},
+    {"emoji": "🟢", "name": "Sceau de la forêt"},
+    {"emoji": "🟣", "name": "Sceau de la lune"},
+    {"emoji": "⭐", "name": "Sceau de l'étoile"},
+    {"emoji": "❤️", "name": "Sceau du cœur"},
+    {"emoji": "🟠", "name": "Sceau de la flamme"},
+    {"emoji": "🟡", "name": "Sceau de l'or"},
+]
+
+
+def seal_for_unit(index):
+    return UNIT_SEALS[int(index) % len(UNIT_SEALS)]
+
+
 def journey_nodes(answers, units, active_unit_id):
     """Mapa del viaje: cada unidad completada, actual o por venir."""
     medals = set(unit_medals(answers, units))
     nodes = []
-    for unit in units or []:
+    for i, unit in enumerate(units or []):
         if unit["id"] in medals:
             state = "done"
         elif unit["id"] == active_unit_id:
@@ -321,7 +339,7 @@ def journey_nodes(answers, units, active_unit_id):
         nodes.append({
             "id": unit["id"], "title": unit["title"], "state": state,
             "done": sum(1 for qid in qids if qid in passed),
-            "total": len(qids),
+            "total": len(qids), "seal": seal_for_unit(i),
         })
     return nodes
 

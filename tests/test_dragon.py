@@ -267,3 +267,10 @@ class CarnetTest(unittest.TestCase):
                          "14/12/2026")
         self.assertTrue(pdf.startswith(b"%PDF"))
         self.assertIn(b"Carnet de mon dragon", pdf)
+
+
+class SealTest(unittest.TestCase):
+    def test_seals_differ(self):
+        from core.logic import seal_for_unit
+        self.assertNotEqual(seal_for_unit(0)["emoji"], seal_for_unit(1)["emoji"])
+        self.assertTrue(seal_for_unit(0)["name"])

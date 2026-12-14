@@ -31,7 +31,7 @@ from core.logic import (
     NEEDS, REVIEW_XP,
     area_strengths, buy_color, buy_item, buy_set, dragon_mood, equip,
     daily_request, dragon_needs, equipped_items, evolution_choice_due,
-    journey_nodes, neediest,
+    journey_nodes, neediest, seal_for_unit,
     owned_items,
     review_schedule,
     set_price, shuffled_options, unit_medals, update_streak, weekly_xp,
@@ -408,7 +408,7 @@ elif st.session_state["page"] == "home":
     for i, node in enumerate(nodes):
         if i:
             journey_parts.append("<span class='journey-link'></span>")
-        icon = {"done": "🏅", "current": "🐉", "locked": "🔒"}[node["state"]]
+        icon = {"done": node["seal"]["emoji"], "current": "🐉", "locked": "🔒"}[node["state"]]
         journey_parts.append(
             f"<div class='journey-node {node['state']}'>"
             f"<div class='dot'>{icon}</div>"
@@ -427,7 +427,7 @@ elif st.session_state["page"] == "home":
         "<div class='tamagotchi-badges'>"
         f"<span>🔥 Série : {int(mi_dragon.get('Racha') or 0)} jour(s)</span>"
         f"<span>🐚 {int(mi_dragon.get('Escamas') or 0)} écailles</span>"
-        f"<span>🏅 {len(medals)} médaille(s) d'unité</span>"
+        f"<span>{' '.join(seal_for_unit(i)['emoji'] for i, u in enumerate(units_for_course(cfg['Curso'])) if u['id'] in medals) or '🏅'} {len(medals)} sceau(x) d'unité</span>"
         "</div>"
     )
     # Necesidades Tamagotchi: hambre, energía y ánimo se alimentan
@@ -533,6 +533,9 @@ elif st.session_state["page"] == "home":
             [(label, strengths[a]["correct"], strengths[a]["pct"])
              for a, label in AREAS.items()],
             _learned, datetime.now().strftime("%d/%m/%Y"),
+            seal_names=[seal_for_unit(i)["name"] for i, u in
+                        enumerate(units_for_course(cfg["Curso"]))
+                        if u["id"] in medals],
         ),
         file_name=f"carnet-{mi_dragon['NombreDragon']}.pdf",
         mime="application/pdf",
