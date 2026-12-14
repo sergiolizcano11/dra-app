@@ -433,3 +433,35 @@ def neediest(needs):
     """La necesidad más baja, para que el dragón pida ayuda concreta."""
     key = min(needs, key=lambda k: needs[k])
     return key, NEEDS[key]["ask"]
+
+
+def daily_request(answers, questions, today=None):
+    """La petición del día: primero un fallo debido, si no el área
+    que más necesita el dragón dentro de la unidad activa.
+
+    Devuelve dict con question, reason ('review'|'need'|'new') o None
+    si ya está todo superado.
+    """
+    questions = list(questions or [])
+    if not questions:
+        return None
+    by_id = {q["id"]: q for q in questions}
+    due, _ = review_schedule(answers, today)
+    for qid in due:
+        if qid in by_id:
+            return {"question": by_id[qid], "reason": "review"}
+    passed = {
+        str(r.get("MisionId", ""))
+        for r in answers or []
+        if str(r.get("Correcta", "")).lower() in ("true", "1", "sí", "si")
+    }
+    pending = [q for q in questions if q["id"] not in passed]
+    if not pending:
+        return None
+    needs = dragon_needs(answers, today)
+    area_need = {}
+    for key, cfg in NEEDS.items():
+        for area in cfg["areas"]:
+            area_need[area] = needs[key]
+    pending.sort(key=lambda q: area_need.get(q.get("area", ""), 55))
+    return {"question": pending[0], "reason": "need"}

@@ -29,7 +29,8 @@ from core.game import egg_visual, ganar_xp, get_dragon_visual, get_max_xp
 from core.logic import (
     AREAS, BOUTIQUE, BOUTIQUE_SETS, COLORS, JOURNAL_XP, NEEDS, REVIEW_XP,
     area_strengths, buy_color, buy_item, buy_set, dragon_mood, equip,
-    dragon_needs, equipped_items, journey_nodes, neediest, owned_items,
+    daily_request, dragon_needs, equipped_items, journey_nodes, neediest,
+    owned_items,
     review_schedule,
     set_price, shuffled_options, unit_medals, update_streak, weekly_xp,
 )
@@ -451,6 +452,23 @@ elif st.session_state["page"] == "home":
         + areas_html + goal_html + journey_html
         + "</div>"
     )
+    # La petición del día: el dragón pide una misión concreta según
+    # los fallos debidos o el área que más necesita.
+    request = daily_request(answers, merged_unit_questions(cfg))
+    if request:
+        q = request["question"]
+        why = ("C'est une mission que tu avais ratée : réessaie, tu peux le faire !"
+               if request["reason"] == "review"
+               else "C'est ce dont ton dragon a le plus besoin aujourd'hui.")
+        st.html(
+            "<div class='solid-panel' style='padding:15px;text-align:center;'>"
+            "<h3>📜 La demande du jour</h3>"
+            f"<p><strong>{q['title']}</strong> · {AREAS.get(q.get('area',''), '')}</p>"
+            f"<p>{why}</p></div>"
+        )
+        if st.button("⚔️ Aller à la Guilde", key="daily_request_go"):
+            nav("missions")
+            st.rerun()
     st.download_button(
         "🎓 Télécharger le diplôme de mon dragon (PDF)",
         data=diploma_pdf(

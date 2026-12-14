@@ -213,3 +213,23 @@ class NeedsTest(unittest.TestCase):
         self.assertIn(key, ("energie", "humeur"))
         old = [{"Area": "grammaire", "Correcta": "True", "FechaISO": "2026-12-01T10:00:00"}]
         self.assertLess(dragon_needs(old, today)["energie"], 55)
+
+
+class DailyRequestTest(unittest.TestCase):
+    def test_review_first_then_neediest_area(self):
+        from datetime import date
+        from core.logic import daily_request
+        qs = [
+            {"id": "q1", "area": "vocabulaire", "title": "Salutations"},
+            {"id": "q2", "area": "grammaire", "title": "Être"},
+        ]
+        today = date(2026, 12, 14)
+        failed = [{"MisionId": "q2", "Correcta": "False", "Area": "grammaire",
+                   "FechaISO": "2026-12-12T10:00:00"}]
+        req = daily_request(failed, qs, today)
+        self.assertEqual(req["question"]["id"], "q2")
+        self.assertEqual(req["reason"], "review")
+        fed = [{"MisionId": "q1", "Correcta": "True", "Area": "vocabulaire",
+                "FechaISO": "2026-12-14T10:00:00"}]
+        req = daily_request(fed, qs, today)
+        self.assertEqual(req["question"]["id"], "q2")
