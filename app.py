@@ -437,8 +437,7 @@ elif st.session_state["page"] == "home":
         + badges_html
         + "<h3 style='text-align:center;'>💪 Zones renforcées</h3>"
         + areas_html + goal_html + journey_html
-        + "</div>",
-        unsafe_allow_html=True,
+        + "</div>"
     )
     st.download_button(
         "🎓 Télécharger le diplôme de mon dragon (PDF)",
