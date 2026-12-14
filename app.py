@@ -552,7 +552,10 @@ elif st.session_state["page"] == "missions":
                         unsafe_allow_html=True)
             if st.button("🔊 Écouter la question", key=f"speak_{key_prefix}_{m_id}"):
                 speak_current(mission["question"])
-            if m_id in st.session_state["answered_missions"]:
+            already = set(st.session_state["answered_missions"]) | set(
+                completed_missions(df_answers, st.session_state["current_user"],
+                                   st.session_state["current_class"]))
+            if m_id in already:
                 st.info("✅ Mission déjà réussie ! Ton dragon a bien mangé.")
                 return
             # Opciones barajadas: la correcta no vive siempre en el
